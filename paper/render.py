@@ -196,7 +196,10 @@ def render_page(index, page, size, leading):
             y -= 40
         elif index == 1 and i == 1:
             heading(block.strip("*"), y - 8, "Sans", 13, TEAL)
-            y -= 29
+            y -= 21
+        elif index == 1 and i == 2:
+            heading(block, y - 8, "Sans", 11.3, DARK)
+            y -= 27
         elif block.startswith("## "):
             pt = 16 if i == 0 else 14
             heading(block[3:], y - pt, "Bold", pt, DARK)
@@ -250,6 +253,10 @@ def build(lang):
     text = text[re.search(r"^# ", text, re.M).start():]
     PAGES = text.split("<!-- page -->")
     paper_title = PAGES[0].splitlines()[0][2:]
+    # The byline below the subtitle is also the PDF's author field.
+    byline = PAGES[0].split("\n\n", 3)[2].strip()
+    if not byline or byline.startswith("#"):
+        raise ValueError(f"{stem} is missing its author byline")
     if len(PAGES) != 7:
         raise ValueError(f"{stem} must have seven sections")
     # Try the same type sizes on all pages, then fit longer sections individually.
@@ -270,7 +277,7 @@ def build(lang):
     canvas = Canvas(str(OUT / (stem + ".pdf")), pagesize=A4, invariant=1, lang=lang)
     canvas.setTitle(paper_title)
     canvas.setSubject(subject)
-    canvas.setAuthor("")
+    canvas.setAuthor(byline)
     canvas.setCreator("EDR / Lean 4")
     for i, page in enumerate(PAGES, 1):
         render_page(i, page, *layouts[i - 1])

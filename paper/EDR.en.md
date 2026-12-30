@@ -4,6 +4,8 @@
 
 **Predicting program behavior and blocking individual events in EDR**
 
+endlessparadox · GPT 6.3 Astra
+
 ## Abstract
 
 Can an endpoint detection and response (EDR) system make one final decision for every program, allowing all harmless programs and blocking every virus? In a model of exact self-copying, we give an injective primitive recursive reduction from the halting problem to virus recognition. Every program produced by the reduction terminates on every input. Depending on the original instance, it either stays silent on all inputs or copies itself on every sufficiently large input. Every total computable binary classifier therefore errs on infinitely many program codes. Even a system that can wait forever on dangerous programs cannot guarantee eventual admission of all safe programs while keeping every dangerous program out.
