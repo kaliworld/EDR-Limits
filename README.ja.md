@@ -1,0 +1,70 @@
+# EDR Limits
+
+[English](README.md) · [简体中文](README.zh-CN.md) · **日本語** · [한국어](README.ko.md) · [Русский](README.ru.md)
+
+Lean 4 で停止問題をウイルス検出に帰着させ、EDR の事前判定の限界と、実行時に完全な自己複製だけを阻止できる条件を証明します。
+
+[停止問題からウイルス検出へ](paper/EDR.ja.md) · [PDF](output/pdf/EDR.ja.pdf) · [Lean の証明](EDR.lean) · [公理の監査](Audit.lean) · [読者の皆さまへ](TO_READERS.md)
+
+**エンドポイントで脅威を検知し対処するシステム（EDR）は、起動前の一度の判定で、どのプログラムが将来自身を複製しうるかを見分けられるでしょうか。** このモデルでは、検査対象がどの入力でも必ず停止するとしても、常に正しく答えるアルゴリズムは存在しません。一方、すべての書き込みを反映前に仲介し、真の発行元と出力全体を確認できれば、禁止された複製だけを正確に阻止できます。
+
+## 帰着の仕組み
+
+初めは空の領域にプログラムが自然数を送ります。ゼロなら書き込まず、正ならその値から 1 を引いた符号のプログラムを置きます。述語 $V(c)$ は、ある入力でプログラム $c$ が自身の完全な符号に 1 を加えた値を出力することを表します。モデルではこの複製を無許可とみなします。実際のファイルや OS、マルウェアの検体は使いません。
+
+プログラム $p$ と入力 $x$ から、必ず停止するプログラム $f(p,x)$ を作ります。入力を評価の上限として、一回の実行につき一度だけ有界評価を行います。クリーネの第二再帰定理とパラメータ定理で自身のタグを参照できるようにし、この変換が原始再帰的な単射であることを示します。
+
+$$
+\operatorname{Halts}(p,x)\ \Longleftrightarrow\ V(f(p,x)).
+$$
+
+| 元の計算 | 生成されたプログラムの動作 | 必要な判定 |
+| --- | --- | --- |
+| 停止しない | すべての入力でゼロを返す | 許可 |
+| 停止する | 十分大きなすべての入力で自身のタグを返す | 拒否 |
+
+完全な検出器を一度呼び出せば停止問題が解けてしまいます。危険なプログラムへの回答を無期限に保留しても、書き込みのないプログラムをすべていずれ許可し、持続的に複製するものを一切許可しないなら、非停止が半決定できて矛盾します。
+
+## Lean で検証した内容
+
+| ファイル | 主な結果 |
+| --- | --- |
+| [Model.lean](EDR/Model.lean) | `not_extensional` は同じ部分関数に異なる判定が下りうることを示します。ライスの定理は直接適用できません。 |
+| [Reduction.lean](EDR/Reduction.lean) | `halting_zero_diagonal` は対角線論法による証明、`total_reduction` は全域プログラムへの帰着、`halts_oneOne_virus` は $H\leq_1 V$ の証明です。 |
+| [Recognition.lean](EDR/Recognition.lean) | `virus_re`、`virus_complete`、`virus_not_co_re` で計算可枚挙完全性と、補集合が計算可枚挙でないことを示します。 |
+| [SingleRun.lean](EDR/SingleRun.lean) | 入力を固定しても任意の部分プログラムでは決定不能です。その実行の停止が保証される場合の判定を `inspectRun_spec` が記述します。 |
+| [Admission.lean](EDR/Admission.lean) | `no_perfect_release` は完全な最終許可を否定します。`unbounded_errors` は任意の全域計算可能な二値分類器が無限に多くの全域プログラムの符号で誤ることを示します。 |
+| [Enforcement.lean](EDR/Enforcement.lean) | `committed_iff` は完全仲介での正確性を、`output_only_impossible` は出力だけでは情報が足りないことを示します。 |
+
+無限に多くの誤りがあることから、実環境での誤り率の正の下限や、すべてのシステムに共通する反例は導けません。製品に適用するには、対象の例を忠実に表現でき、方針が両クラスを区別することを示す必要があります。制限言語、有限のテスト、実行中の権限取り消しは別途検討が必要です。
+
+## Lean での検証を再現する
+
+Git と [Elan](https://lean-lang.org/install/manual/) を用意します。`lean-toolchain` は Lean 4.37.1、`lake-manifest.json` は mathlib v4.37.1 とその依存関係を固定します。初回ビルドにはネット接続が必要です。リポジトリのルートで次を実行します。
+
+```sh
+lake exe cache get Mathlib.Computability.Halting Mathlib.Computability.Reduce
+lake build
+lake env lean Audit.lean
+lake env leanchecker -v EDR
+```
+
+最初のコマンドは必要なバイナリキャッシュを取得します。`Audit.lean` は第 3.3 節の二例と、`EDR` の公開宣言が推移的に依存する公理を検査します。許される公理は `propext`、`Classical.choice`、`Quot.sound` だけです。最後のコマンドは Lean のカーネルで各モジュールを再検査します。[自動検証の設定](.github/workflows/verify.yml) も参照できます。
+
+Windows 用ポータブル版を `.local` に展開した場合は、同じ PowerShell セッションで先に以下を実行します。
+
+```powershell
+$env:Path = "$PWD\.local\lean-4.37.1-windows\bin;$env:Path"
+```
+
+## 論文の PDF を再生成する
+
+[PDF 生成スクリプト](paper/render.py) を使う場合は、Windows 版 Python 3.10 を用意してください。全言語版には SimSun、Microsoft YaHei、Yu Gothic、Malgun Gothic、Segoe UI、Times New Roman、Consolas と Matplotlib 付属の STIX 数学フォントが必要です。Lean の検証に Python は不要です。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r paper/requirements.txt
+.\.venv\Scripts\python.exe paper/render.py
+```
+
+これで 5 言語分の PDF を生成できます。日本語版だけなら仮想環境で `python paper/render.py ja` を実行します。言語コードは `zh`、`ja`、`en`、`ko`、`ru` です。参考文献と各定理に対応する Lean の宣言一覧は[論文](paper/EDR.ja.md)の第 7 節にあります。

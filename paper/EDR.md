@@ -1,3 +1,5 @@
+[English](EDR.en.md) · **简体中文** · [日本語](EDR.ja.md) · [한국어](EDR.ko.md) · [Русский](EDR.ru.md) · [PDF](../output/pdf/EDR.pdf) · [README](../README.zh-CN.md)
+
 # 从停机问题到病毒检测
 
 **EDR 对程序的预判与对事件的拦截有何不同**

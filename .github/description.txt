@@ -1,0 +1,1 @@
+A Lean 4 reduction from the halting problem to virus detection, with proofs of the limits of EDR and the conditions for blocking exact self-copies at runtime.

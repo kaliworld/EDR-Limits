@@ -1,42 +1,46 @@
-# 从停机问题到病毒检测
+# EDR Limits
 
-[阅读论文（PDF，7 页）](output/pdf/EDR.pdf) · [阅读 Markdown 与公式](paper/EDR.md) · [Lean 证明入口](EDR.lean) · [公理审计](Audit.lean)
+**English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-**能不能让 EDR 在程序启动前，对任意程序一次判准，既不漏放也不误拦？** 在本文的精确自复制模型下，答案是否定的。即使被测程序承诺对每个输入都停机，这个任务仍然不可判定。若决策推迟到每次实际写入生效之前，而且能完整观察来源和写入值，本文同时证明了该事件可以被精确拦截。
+A Lean 4 reduction from the halting problem to virus detection, with proofs of the limits of EDR and the conditions for blocking exact self-copies at runtime.
 
-## 归约如何工作
+[From the Halting Problem to Virus Detection](paper/EDR.en.md) · [PDF](output/pdf/EDR.en.pdf) · [Lean proofs](EDR.lean) · [Axiom audit](Audit.lean) · [To the reader](TO_READERS.md)
 
-程序向一个初始为空的抽象位置提交自然数。零表示不写，正数表示安装该数减一所编码的程序。谓词 $V(c)$ 表示存在某个输入，使程序 $c$ 输出自己的完整编码加一。模型约定这种复制未经授权。这里不涉及真实文件、操作系统或恶意代码样本。
+**Can endpoint detection and response (EDR) decide once, before launch, which programs could ever copy themselves?** No algorithm can always answer correctly in this model, even if every program under inspection terminates on every input. A monitor can still block exactly the prohibited writes if it sees the true source and full output of every request and can intervene before the write takes effect.
 
-给定程序 $p$ 和输入 $x$，构造总停机的待测程序 $f(p,x)$。每次输入一个预算，只做一次有界求值。用 Kleene 第二递归定理和参数化定理保证程序能得到自己的精确标记，并证明从实例到程序的变换是原始递归单射。
+## The reduction
+
+The model has one empty target slot. An output of zero leaves it alone. A positive output installs the program whose code is one less than that value. The predicate $V(c)$ holds if some input makes program $c$ emit its own code plus one. The model prohibits all such copies and uses only mathematical objects. It requires no binaries or malware samples.
+
+Given program $p$ and input $x$, construct a total program $f(p,x)$. Each input supplies a budget for a single bounded evaluation. Kleene’s second recursion theorem and the parameter theorem let the generated program obtain its exact tag. The transformation is a primitive recursive injection.
 
 $$
 \operatorname{Halts}(p,x)\ \Longleftrightarrow\ V(f(p,x)).
 $$
 
-| 原实例 | 待测程序在所有输入上的表现 | 理想检测器必须回答 |
+| Original instance | Generated program | Required verdict |
 | --- | --- | --- |
-| 不停机 | 每个输入都返回零 | 放行 |
-| 停机 | 所有足够大的输入都返回自身标记 | 拦截 |
+| Diverges | Returns zero on every input | Allow |
+| Halts | Returns its own tag on all sufficiently large inputs | Block |
 
-因此，一次完美检测就能求解停机问题。即使允许系统永远不答复危险样本，只要所有静默程序最终都获得不可撤销的放行，就能半判定不停机，同样矛盾。
+One perfect verdict would solve the halting problem. Even if dangerous programs can wait forever, eventually granting irrevocable permission to every silent program while never admitting a persistent copier would semi-decide nonhalting.
 
-## 机器检查了哪些结论
+## What Lean checks
 
-| 证明文件 | 主要结论 |
+| Module | Results |
 | --- | --- |
-| [Model.lean](EDR/Model.lean) | `not_extensional` 说明同一偏函数可以有相反的自复制标签，不能直接套用 Rice 定理。 |
-| [Reduction.lean](EDR/Reduction.lean) | `halting_zero_diagonal` 证明停机不可判定，`total_reduction` 给出总程序归约，`halts_oneOne_virus` 给出 $H\leq_1 V$。 |
-| [Recognition.lean](EDR/Recognition.lean) | `virus_re`、`virus_complete` 和 `virus_not_co_re` 证明正例可计算枚举且完备，反例不可计算枚举。 |
-| [SingleRun.lean](EDR/SingleRun.lean) | 固定一次输入后，任意偏程序上的问题仍不可判定。承诺该次运行终止时，`inspectRun_spec` 给出模拟判决。 |
-| [Admission.lean](EDR/Admission.lean) | `no_perfect_release` 排除完美最终放行，`unbounded_errors` 证明每个总可计算二分类器在无穷多个总程序编码上出错。 |
-| [Enforcement.lean](EDR/Enforcement.lean) | `committed_iff` 证明可完全仲裁的写入规则精确，`output_only_impossible` 证明只看输出不足以判断。 |
+| [Model.lean](EDR/Model.lean) | `not_extensional` shows that two codes computing the same partial function can have different labels. Rice’s theorem cannot be applied directly. |
+| [Reduction.lean](EDR/Reduction.lean) | `halting_zero_diagonal` gives a diagonal proof. `total_reduction` produces only total programs, and `halts_oneOne_virus` proves $H\leq_1 V$. |
+| [Recognition.lean](EDR/Recognition.lean) | `virus_re`, `virus_complete` and `virus_not_co_re` establish completeness for computably enumerable predicates and show that the complement is not computably enumerable. |
+| [SingleRun.lean](EDR/SingleRun.lean) | For a fixed input, the question is undecidable on arbitrary partial programs. Under a termination promise, `inspectRun_spec` gives a simulation test. |
+| [Admission.lean](EDR/Admission.lean) | `no_perfect_release` rules out perfect admission. `unbounded_errors` gives infinitely many errors on total program codes for every total computable binary classifier. |
+| [Enforcement.lean](EDR/Enforcement.lean) | `committed_iff` proves exact blocking under complete mediation. `output_only_impossible` shows why seeing the output alone is insufficient. |
 
-“无穷多个错误”没有给出现实流量上的错误率下界，也不意味着存在一个能骗过所有系统的共同样本。对实际端点系统套用结论前，需证明其可表达这些实例，且策略按上述规格区分两类程序。受限语言、有限评测集、运行时撤权与单项事件控制有各自的适用条件。
+Infinitely many errors imply neither a lower bound on a deployed system’s error rate nor a counterexample shared by all systems. Applying this result to a concrete product requires a faithful encoding of these instances and a policy that distinguishes the two classes. Restricted languages, finite benchmarks and revocable permissions require separate analysis.
 
-## 复现 Lean 验证
+## Verify the proofs
 
-需要 Git 与 [Elan](https://lean-lang.org/install/manual/)。`lean-toolchain` 固定 Lean 4.37.1，`lake-manifest.json` 固定 mathlib v4.37.1 及传递依赖。首次构建需要联网。进入仓库根目录后执行
+Install Git and [Elan](https://lean-lang.org/install/manual/). `lean-toolchain` pins Lean 4.37.1. `lake-manifest.json` locks mathlib v4.37.1 and its dependencies. The first build needs internet access. From the repository root run
 
 ```sh
 lake exe cache get Mathlib.Computability.Halting Mathlib.Computability.Reduce
@@ -45,17 +49,17 @@ lake env lean Audit.lean
 lake env leanchecker -v EDR
 ```
 
-第一条命令只取相关模块的二进制缓存。`Audit.lean` 还核验了论文第 3.3 节的两个例子，并遍历 `EDR` 命名空间下的公开声明，检查传递公理依赖。只允许 `propext`、`Classical.choice`、`Quot.sound`。最后一条命令使用 Lean 自带的内核重放工具复核项目模块。仓库提供[自动验证工作流](.github/workflows/verify.yml)。
+The first command fetches the relevant binary cache. `Audit.lean` checks both budgets in Section 3.3 and inspects the transitive axiom dependencies of public `EDR` declarations. Only `propext`, `Classical.choice` and `Quot.sound` are permitted. The last command replays the project modules in Lean’s kernel. See the [verification workflow](.github/workflows/verify.yml).
 
-若使用已解压到仓库 `.local` 目录的便携版 Lean，可在当前 PowerShell 会话中先运行
+If you use the portable Windows toolchain extracted under `.local`, first run this in the same PowerShell session.
 
 ```powershell
 $env:Path = "$PWD\.local\lean-4.37.1-windows\bin;$env:Path"
 ```
 
-## 重建 PDF
+## Rebuild the papers
 
-论文源文件为 [paper/EDR.md](paper/EDR.md)，可以独立编辑和阅读。可选的 [排版程序](paper/render.py) 在 Windows 下使用宋体、微软雅黑、Times New Roman、Consolas 和 Matplotlib 自带的 STIX 数学字体。以下命令使用 Python 3.10，在仓库根目录执行。Lean 验证不依赖 Python。
+The optional [PDF renderer](paper/render.py) uses Python 3.10 on Windows. The five editions use SimSun, Microsoft YaHei, Yu Gothic, Malgun Gothic, Segoe UI, Times New Roman, Consolas and Matplotlib’s STIX math fonts. Lean verification is independent of Python.
 
 ```powershell
 python -m venv .venv
@@ -63,4 +67,4 @@ python -m venv .venv
 .\.venv\Scripts\python.exe paper/render.py
 ```
 
-主要文献、mathlib 源码链接及论文与形式化声明的对照表见[论文第 7 节](paper/EDR.md)。
+This builds all five PDFs. Use `python paper/render.py en` in the virtual environment for English alone. The accepted codes are `zh`, `ja`, `en`, `ko` and `ru`. See Section 7 of the [paper](paper/EDR.en.md) for references and the index of Lean declarations.
