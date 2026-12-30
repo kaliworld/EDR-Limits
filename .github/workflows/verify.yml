@@ -1,0 +1,34 @@
+name: Lean verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MATHLIB_NO_CACHE_ON_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
+        with:
+          auto-config: "false"
+          build: "false"
+          use-mathlib-cache: "false"
+          use-github-cache: "false"
+      - name: Fetch only the required mathlib modules
+        run: lake exe cache get Mathlib.Computability.Halting Mathlib.Computability.Reduce
+      - name: Compile proofs
+        run: lake build
+      - name: Check axiom dependencies and examples
+        run: lake env lean Audit.lean
+      - name: Replay project declarations
+        run: lake env leanchecker -v EDR

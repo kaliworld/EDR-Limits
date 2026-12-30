@@ -1,0 +1,6 @@
+/.lake/
+/.local/
+/tmp/
+/.venv/
+__pycache__/
+*.pyc
