@@ -8,7 +8,7 @@ endlessparadox · GPT 6.3 Astra
 
 ## 摘要
 
-终端检测与响应系统（EDR）能否对任意程序作出一次最终裁决，放行全部无害程序，同时拦住全部病毒？本文在精确自复制模型中证明，停机问题可通过原始递归单射归约到病毒识别。构造得到的待测程序在每个输入上都停机。原问题的答案决定它是始终静默，还是在所有足够大的输入上都复制自身。由此，任何总可计算二分类器在无穷多个程序编码上出错。即使只要求安全样本最终获准运行，对危险样本允许一直等待，这两类也无法被有效地完全区分。
+终端检测与响应系统（EDR）能否在程序启动前作出一次最终裁决，放行全部无害程序，同时拦住全部病毒？在精确自复制模型中，我们用原始递归单射把停机问题归约到病毒识别。待测程序在每个输入上都停机，且要么始终静默，要么在所有足够大的输入上都复制自身。即使系统可以无限期等待，任何可计算枚举的放行规则仍会在这两类程序中合计犯下无穷多个错误。
 
 这个限制取决于裁决的时机。若每次写入在生效前都经过可信仲裁，且能看见来源与完整输出，同一复制规则存在精确可计算的拦截器。文中给出两方面的 Lean 4 证明，明确程序级预判与事件级控制各自所需的条件。
 
@@ -75,7 +75,7 @@ $$
 B(a,n)\Rightarrow H(a),\qquad H(a)\Rightarrow\exists k\;\forall n\geq k,\ B(a,n).
 $$
 
-关键是让送检程序的输入 $n$ 提供预算。每次运行只做一次有界试验，而“是否有某次运行复制”会量化所有预算。我们要得到如下逐点等式，其中 $0$ 是无操作。
+用待测程序的输入 $n$ 作为预算。模板用一次有界求值的结果定义输出，对输入的存在量化覆盖所有预算。下面的逐点等式描述输入输出行为，不对具体实现的调用次数作保证。$0$ 表示无操作。
 
 $$
 B(a,n)\Rightarrow\varphi_{f(a)}(n)=\tau(f(a)),\qquad
@@ -96,7 +96,7 @@ $$
 
 ### 3.3　一个可复核的例子
 
-令 $p$ 为常零程序，$x=2$。即便是常零程序，有界求值器也要求预算严格大于输入。在预算 $2$ 下它没有给出结果，在预算 $3$ 下它返回 $0$。所以待测程序在输入 $2$ 下保持静默，在输入 $3$ 下输出自己的标记。这里比较的是原计算有没有结束，原计算返回的数本身无关紧要。`Audit.lean` 用定义归约验证了这两个预算。
+取 $p$ 为 `Code.zero`，令 $x=2$。预算 $2$ 不足，预算 $3$ 时求值得到 $0$。所以待测程序在输入 $2$ 时静默，在输入 $3$ 时输出自身标记。预算还取决于代码结构。`Code.comp .zero .succ` 也恒为零，但它先将输入加一，再把 $3$ 交给常零代码，预算要到 $4$ 才够。`PaperClaims.lean` 核验了两种代码的结果和待测程序的两个输出。
 
 <!-- page -->
 
@@ -136,34 +136,38 @@ $$
 
 ## 5　EDR 可以等到确认安全再放行吗
 
-设 EDR 的一次放行是不可撤销的，放行后不再干预。令 $A(c)$ 表示程序 $c$ 最终得到放行。整个分析流程可以包括静态扫描、有限模拟或逐步增加的预算。只要一次放行能由有效过程在有限阶段给出，$A$ 就是可计算枚举的。这里没有统一超时，也不要求系统在拒绝时返回任何结果。
+设放行不可撤销，此后系统不再干预。用 $A(c)$ 表示程序 $c$ 最终获准执行。只要有效过程能在有限阶段发出许可，$A$ 就可计算枚举。未获准包括明确拒绝和无限期等待。
 
-定义 $T(c)$ 为在每个输入上都停机。另取两个行为相距很远的类
+令 $T(c)$ 表示每个输入上都停机。用 $Q$ 表示始终静默，用 $R$ 表示从某个输入起持续复制。
 
 $$
 Q(c)\ \Longleftrightarrow\ \forall n,\ \varphi_c(n)=0,\qquad
 R(c)\ \Longleftrightarrow\ \exists k\;\forall n\geq k,\ \varphi_c(n)=\tau(c).
 $$
 
-> **定理 4　最终放行不可能同时满足两项保证。** 不存在可计算枚举的 $A$，使所有 $Q$ 类程序最终获准运行，且所有满足 $T\land R$ 的程序永不获准运行。
+> **定理 4　最终放行必有无穷多个错误。** 对任意可计算枚举的放行集合 $A$ 和任意自然数 $b$，都存在程序 $c$ 满足
 
-**证明。** 若这样的 $A$ 存在，把定理 1 的 $f(a)$ 提交给它。原实例不停机时，$f(a)$ 属于 $Q$，故最终放行。原实例停机时，$f(a)$ 满足 $T\land R$，故绝不放行。于是
+$$
+e(c)\geq b\ \land\ [(Q(c)\land\neg A(c))\ \vee\ (T(c)\land R(c)\land A(c))].
+$$
+
+**证明。** 先假设所有静默程序都获准，且所有持续复制的总程序都未获准。取第 3.2 节构造的 $f$。由 `gap_reduction`，原实例不停机时 $f(a)$ 属于 $Q$，停机时满足 $T\land R$。于是
 
 $$
 A(f(a))\ \Longleftrightarrow\ \neg H(a).
 $$
 
-这给出了不停机的半判定过程。取 $a=(p,0)$，交替运行 $p$ 和放行流程，必有一方成功。由此可判定输入为 $0$ 的停机问题，与第 2.3 节矛盾。证毕。
+这能半判定不停机。取 $a=(p,0)$，交替执行 $p$ 和放行过程即可判定输入 $0$ 上的停机问题，违反第 2.3 节。通过枚举有限证书来放行也受此限制，只要证书检验可计算。
 
-若放行依靠有限的、可计算检验的证书，只要枚举全部证书就能识别放行集合，故同一矛盾仍然成立。系统可以为部分程序出具安全证明，但这种证明系统无法同时保证每个静默程序都有证明，且每个持续复制的总程序都没有证明。
+若出错的程序编码都小于 $b$，就能用一张有限表纠正这些错误。遇到表中的静默程序便放行，遇到表中持续复制的总程序便拒绝，其余沿用原过程。这个放行集合仍可计算枚举，却满足刚排除的两项保证。这里只用到有限表的存在性，无需能找出错误。证毕。
 
-### 5.1　每个总分类器都有无穷多个错误
+### 5.1　每个总可计算二分类器都有无穷多个错误
 
-> **推论 4.1。** 设 $D$ 是任意总可计算分类器，输出 $1$ 表示报警。对每个自然数 $b$，都存在编码至少为 $b$ 的总停机程序 $c$，使 $D(c)$ 与 $V(c)$ 的真值不同。
+> **推论 4.1。** 设 $D$ 为总可计算二分类器，$1$ 表示报警。对任意 $b$，都有编码至少为 $b$ 的静默程序被误报，或有编码至少为 $b$ 的持续复制的总程序被漏报。
 
-若完美分类器存在，将其负判作为放行条件就违反定理 4。若错误只出现在有限多个总停机程序上，把这些程序的编码与正确标签写进一张有限表，查询命中就返回修正值，其余交给原分类器。这仍是总可计算过程，却在所有总停机程序上正确，矛盾。证明只使用有限表的存在性，无需有效找出错误清单。
+取 $A(c)\Longleftrightarrow D(c)=0$ 即可应用定理 4。静默程序不会复制，持续复制的总程序一定会复制。因此两类反例都在每个输入上停机，且 $D(c)$ 与 $V(c)$ 的真值不同。错误合计无穷，未必两种都发生。例如，始终报警的分类器只会误报。
 
-量词次序是“对每个分类器，都有反例”。不同分类器的错误可以完全不同。无穷多个错误也能集中在概率极小的样本上，因此不能据此估计现实部署的错误率。
+每个分类器都有反例，反例可以因分类器而异。无穷多个错误可以集中在总概率极小的样本上，无法据此估计实际错误率。
 
 <!-- page -->
 
@@ -205,25 +209,25 @@ $$
 
 ## 7　形式化范围与复核方法
 
-证明使用 Lean 4.37.1 和同版本 mathlib。程序表示、通用求值、参数化定理、第二递归定理与停机集合的可计算枚举性由 mathlib 提供。下表列出本文证明的主要入口，全部位于 `EDR` 命名空间。代码中的 `Part` 表示可能没有结果的计算，`REPred` 表示可计算枚举谓词。
+证明基于 Lean 4.37.1 和同版 mathlib。程序表示、通用求值、参数化定理、递归定理及停机集合的可计算枚举性来自 mathlib。下表列出 `EDR` 命名空间的主要声明。`Part` 表示可能无结果的计算，`REPred` 表示可计算枚举谓词。
 
 | 论文结果 | 文件 | 主要声明 |
 | --- | --- | --- |
 | 引理 1 | `Model.lean` | `not_extensional` |
 | 停机问题 | `Reduction.lean` | `halting_zero_diagonal` |
-| 定理 1 | `Reduction.lean` | `total_reduction` |
-| 定理 2 | `Recognition.lean` | `virus_re`，`virus_complete` |
-| 定理 3 | `SingleRun.lean` | `fixed_input_undecidable` |
-| 定理 4 | `Admission.lean` | `no_perfect_release` |
-| 推论 4.1 | `Admission.lean` | `unbounded_errors` |
-| 定理 5 | `Enforcement.lean` | `committed_iff` |
-| 观测判据 | `Enforcement.lean` | `observation_criterion` |
+| 定理 1 | `Reduction.lean` | `total_reduction`, `gap_reduction` |
+| 定理 2 | `Recognition.lean` | `virus_re`, `virus_complete`, `virus_not_co_re` |
+| 定理 3 | `SingleRun.lean` | `fixed_input_undecidable`, `inspectRun_partrec`, `inspectRun_spec` |
+| 定理 4 | `Admission.lean` | `no_perfect_release`, `unbounded_release_errors` |
+| 推论 4.1 | `Admission.lean` | `unbounded_gap_errors`, `unbounded_errors` |
+| 定理 5 | `Enforcement.lean` | `deny_primrec`, `committed_iff` |
+| 观测判据 | `Enforcement.lean` | `observation_criterion`, `output_only_impossible` |
 
-在仓库根目录执行 `lake build` 编译证明。`lake env lean Audit.lean` 检查公开声明的公理依赖，只允许 `propext`、`Classical.choice`、`Quot.sound`。执行 `lake env leanchecker EDR` 可在各模块的导入环境中重放项目声明。证明没有为任何具体的二进制格式、操作系统或商业产品提供到此模型的语义保持翻译。
+在仓库根目录运行 `lake --wfail build` 编译证明及 `PaperClaims.lean` 中的回归测试。`lake env lean -DwarningAsError=true Audit.lean` 检查公开声明的传递公理依赖，只允许 `propext`、`Classical.choice`、`Quot.sound`。`lake env leanchecker -v EDR PaperClaims` 在内核中重放证明与测试。具体产品到模型的语义保持翻译仍需另证。
 
 ### 相关工作与文献
 
-图灵的工作奠定了不可判定性理论的基础 [1]。Cohen 研究了病毒与防御的理论限制 [2]。Bonfante 等人用递归定理刻画自复制 [3]。Schneider 分析运行时监控可执行的策略 [4]。本文沿用偏递归函数的形式化路线 [5, 6]，在同一模型下对照总程序归约、最终放行和事件仲裁。
+图灵奠定了不可判定性理论的基础 [1]。Cohen 讨论病毒防御的极限 [2]，Bonfante 等用递归定理刻画自复制 [3]，Schneider 研究运行时监控 [4]。本文采用偏递归函数的形式化 [5, 6]。Case 和 Moelius 研究对给定病毒不漏报的总判决 [7]。本文考察代码自身的复制，允许放行过程一直等待。
 
 [1] A. M. Turing. [On Computable Numbers, with an Application to the Entscheidungsproblem](https://theory.stanford.edu/~trevisan/cs172-07/turing36.pdf). Proceedings of the London Mathematical Society, 42, 230–265, 1936–1937.
 
@@ -233,6 +237,8 @@ $$
 
 [4] F. B. Schneider. [Enforceable Security Policies](https://www.cs.cornell.edu/fbs/publications/EnfSecPols.pdf). ACM Transactions on Information and System Security, 3(1), 30–50, 2000.
 
-[5] M. Carneiro. [Formalizing Computability Theory via Partial Recursive Functions](https://arxiv.org/abs/1810.08380). arXiv:1810.08380, 2019.
+[5] M. Carneiro. [Formalizing Computability Theory via Partial Recursive Functions](https://doi.org/10.4230/LIPIcs.ITP.2019.12). ITP 2019, LIPIcs 141, 12:1–12:17.
 
 [6] Lean mathlib community. [PartrecCode](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/PartrecCode.lean), [Halting](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/Halting.lean), [Reduce](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/Reduce.lean). mathlib v4.37.1.
+
+[7] J. Case and S. E. Moelius III. [Cautious Virus Detection in the Extreme](https://www.eecis.udel.edu/~case/papers/v_plas.pdf). PLAS 2007, 47–51.

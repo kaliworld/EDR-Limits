@@ -16,6 +16,11 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
+if __package__:
+    from .editions import table_rows
+else:
+    from editions import table_rows
+
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "output" / "pdf"
 EDITIONS = {
@@ -86,6 +91,7 @@ def rule(left, right, y, color=LINE, weight=0.55):
 
 def units(s, size, face="Body", url=None):
     """Keep a formula, identifier or Latin word together during CJK wrapping."""
+    s = s.replace("\n", " ")
     for token in re.findall(r"\$[^$]+\$|`[^`]+`|\*\*.+?\*\*|\[[^]]+\]\(https?://[^)]+\)|"
                             r"[A-Za-zА-Яа-яЁё가-힣0-9_]+(?:[.:'’/-][A-Za-zА-Яа-яЁё가-힣0-9_]+)*|.", s):
         if token.startswith("**"):
@@ -152,20 +158,18 @@ def draw_rows(lines, x, y, leading, width):
 
 
 def table(block, y, index):
-    ratios = [.23, .45, .32] if index == 1 else [.25, .3, .45]
-    rows = [r.strip("|").split("|") for r in block.splitlines()]
+    ratios = [.23, .45, .32] if index == 1 else [.21, .24, .55]
+    rows = table_rows(block, f"{language} page {index}", len(ratios))
     for num, row in enumerate(rows):
-        if num == 1:
-            continue
         font = "Bold" if num == 0 else "Sans"
-        cells = [wrap(s.strip(), 9.5, WIDTH * r - 14, font) for s, r in zip(row, ratios)]
+        cells = [wrap(s, 9.5, WIDTH * r - 14, font) for s, r in zip(row, ratios, strict=True)]
         height = 14 * max(map(len, cells)) + 10
         if num == 0:
             canvas.setFillColor(TINT)
             canvas.rect(X, y - height, WIDTH, height, stroke=0, fill=1)
             rule(X, X + WIDTH, y, TEAL, 1.1)
         x = X
-        for lines, ratio in zip(cells, ratios):
+        for lines, ratio in zip(cells, ratios, strict=True):
             draw_rows(lines, x + 7, y - 15.5, 14, WIDTH * ratio - 14)
             x += ratio * WIDTH
         y -= height
@@ -241,7 +245,7 @@ def render_page(index, page, size, leading):
     return y
 
 
-def build(lang):
+def build(lang, check=False):
     global language, canvas, PAGES, paper_title
     language = lang
     suffix, subject, body, sans, bold, base, line = EDITIONS[lang]
@@ -273,8 +277,8 @@ def build(lang):
                 break
         else:
             raise ValueError(f"{stem} page {i} does not fit")
-    OUT.mkdir(parents=True, exist_ok=True)
-    canvas = Canvas(str(OUT / (stem + ".pdf")), pagesize=A4, invariant=1, lang=lang)
+    buffer = BytesIO()
+    canvas = Canvas(buffer, pagesize=A4, invariant=1, lang=lang)
     canvas.setTitle(paper_title)
     canvas.setSubject(subject)
     canvas.setAuthor(byline)
@@ -282,11 +286,21 @@ def build(lang):
     for i, page in enumerate(PAGES, 1):
         render_page(i, page, *layouts[i - 1])
     canvas.save()
+    path = OUT / (stem + ".pdf")
+    if check:
+        if not path.is_file() or path.read_bytes() != buffer.getvalue():
+            raise SystemExit(f"{path} is missing or differs from this build")
+        print(f"{stem}: PDF matches")
+    else:
+        OUT.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(buffer.getvalue())
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("language", nargs="?", choices=[*EDITIONS, "all"], default="all")
-    choice = cli.parse_args().language
-    for edition in EDITIONS if choice == "all" else [choice]:
-        build(edition)
+    cli.add_argument("--check", action="store_true",
+                     help="Compare with the saved PDFs without writing files")
+    args = cli.parse_args()
+    for edition in EDITIONS if args.language == "all" else [args.language]:
+        build(edition, check=args.check)

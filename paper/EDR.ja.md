@@ -8,7 +8,7 @@ endlessparadox · GPT 6.3 Astra
 
 ## 要旨
 
-エンドポイントで脅威を検知し対処するシステム（EDR）は、任意のプログラムについて一度だけ最終判断を下し、無害なものをすべて許可し、ウイルスをすべて阻止できるだろうか。本稿では、コードをそのまま自己複製するモデルを用い、停止問題からウイルス認識への単射な原始再帰的帰着を与える。帰着先のプログラムはどの入力でも停止する。元の計算が停止しなければ常に書き込みを行わず、停止すれば十分大きなすべての入力で自身を複製する。このため、必ず答えを返す計算可能な二値分類器は、無限に多くのコードで誤る。危険なプログラムには永久に回答を保留できるとしても、安全なものをすべていつかは許可し、危険なものを一切許可しないという保証は両立しない。
+エンドポイントで脅威を検知し対処するシステム（EDR）は、起動前の一度の判断で無害なプログラムをすべて許可し、ウイルスをすべて阻止できるだろうか。コードをそのまま自己複製するモデルで、停止問題からウイルス認識への単射な原始再帰的帰着を与える。帰着先のプログラムは全入力で停止し、常に書き込まないか、十分大きな全入力で自身を複製する。待ち時間に制限がなくても、計算可枚挙な許可規則はこの二つのクラスを合わせた中の無限に多くのコードで誤る。
 
 判定の時点を変えると事情は変わる。すべての書き込みを反映前に仲介し、発行元と出力全体を確認できるなら、禁止された自己複製だけを正確に阻止できる。両方の結果を Lean 4 で証明し、それぞれが必要とする仮定を明らかにする。
 
@@ -75,7 +75,7 @@ $$
 B(a,n)\Rightarrow H(a),\qquad H(a)\Rightarrow\exists k\;\forall n\geq k,\ B(a,n).
 $$
 
-検査対象のプログラムへの入力 $n$ を評価の上限に使う。各実行では有界な試行を一度だけ行う。「自己複製する入力が存在するか」と問えば、あらゆる上限が考慮される。目標は次の各点での等式である。$0$ は何もしないことを表す。
+入力 $n$ を上限とし、テンプレートは一度の有界評価の結果で出力を定める。入力に関する存在量化であらゆる上限を扱える。次の等式は入出力を記述し、実装上の呼び出し回数は保証しない。$0$ は何もしないことを表す。
 
 $$
 B(a,n)\Rightarrow\varphi_{f(a)}(n)=\tau(f(a)),\qquad
@@ -96,7 +96,7 @@ $$
 
 ### 3.3　検算できる例
 
-$p$ を常にゼロを返すプログラムとし、$x=2$ とする。この場合でも、評価器は入力より大きな上限を必要とする。上限 $2$ では結果が得られず、上限 $3$ では $0$ が返る。したがって生成されたプログラムは入力 $2$ では何も書かず、入力 $3$ では自身のタグを返す。重要なのは元の計算が終了したかどうかであり、返した値は問わない。`Audit.lean` は定義を展開してこの二例を検証する。
+$p$ を `Code.zero`、$x=2$ とする。上限 $2$ では結果が得られず、$3$ で $0$ を得る。生成したプログラムは入力 $2$ で何も書かず、$3$ で自身のタグを返す。`Code.comp .zero .succ` も常にゼロを返すが、外側の演算に $3$ を渡すので上限 $4$ が必要になる。`PaperClaims.lean` で両コードの評価と生成したプログラムの二つの出力を検証する。
 
 <!-- page -->
 
@@ -136,34 +136,38 @@ $f(a)$ を構成するときに $a$ の答えを知る必要はない。元の�
 
 ## 5　EDR は安全を確認するまで実行許可を待てるか
 
-EDR が一度与えた許可は取り消せず、以後は介入しないとする。プログラム $c$ がいつか実行を許可されることを $A(c)$ と書く。静的解析、有界シミュレーション、評価上限の段階的な引き上げを使ってもよい。実効的な手続きが有限段階で許可を出せるなら、$A$ は計算可枚挙である。一律の制限時間はなく、許可しない場合には返答も不要とする。
+一度与えた許可は取り消せず、以後は介入しない。プログラム $c$ がいつか実行を許可されることを $A(c)$ と書く。実効的な手続きが有限段階で許可を出すなら、$A$ は計算可枚挙である。不許可には拒否と無期限の保留を含める。
 
-$T(c)$ はすべての入力で停止することを表す。振る舞いの大きく異なる二つのクラスを考える。
+全入力での停止を $T(c)$、どの入力でも書き込まないことを $Q$、ある入力以降で常に自己複製することを $R$ と書く。
 
 $$
 Q(c)\ \Longleftrightarrow\ \forall n,\ \varphi_c(n)=0,\qquad
 R(c)\ \Longleftrightarrow\ \exists k\;\forall n\geq k,\ \varphi_c(n)=\tau(c).
 $$
 
-> **定理 4　最終的な実行許可の限界。** $Q$ の全プログラムをいずれ許可し、$T\land R$ を満たすプログラムを一切許可しない計算可枚挙述語 $A$ は存在しない。
+> **定理 4　最終許可の誤りは無限にある。** 任意の計算可枚挙な許可集合 $A$ と任意の自然数 $b$ に対し、次を満たすプログラム $c$ が存在する。
 
-**証明。** そのような $A$ があるとして定理 1 の $f(a)$ を渡す。元の計算が停止しないとき、$f(a)$ は $Q$ に属し、いずれ許可される。停止するときは $T\land R$ を満たし、決して許可されない。従って
+$$
+e(c)\geq b\ \land\ [(Q(c)\land\neg A(c))\ \vee\ (T(c)\land R(c)\land A(c))].
+$$
+
+**証明。** まず書き込まないものはすべて許可し、持続的に複製する全域プログラムは一切許可しないと仮定する。第 3.2 節の $f$ について、`gap_reduction` より、元の計算が発散すれば $f(a)$ は $Q$、停止すれば $T\land R$ を満たす。従って
 
 $$
 A(f(a))\ \Longleftrightarrow\ \neg H(a).
 $$
 
-これで非停止が半決定できる。$a=(p,0)$ として $p$ の実行と許可手続きを交互に進めれば、必ずどちらかが成功する。入力 $0$ での停止が判定できることになり、第 2.3 節に矛盾する。
+これは非停止を半決定する。$a=(p,0)$ とし、入力 $0$ での $p$ と許可手続きを交互に進めれば停止が判定でき、第 2.3 節に反する。計算可能な検査で確認できる有限の証明書を列挙して許可する場合も同じである。
 
-実行許可に有限かつ計算可能な検査で確認できる証明書を使っても、証明書を列挙すれば許可集合を認識でき、同じ矛盾が生じる。一部のプログラムの安全性は証明できる。しかし、書き込みを一切行わないすべてのプログラムに証明があり、十分大きな入力で常に複製する全域プログラムには証明がない、という二つの保証は両立しない。
+誤りの符号がすべて $b$ 未満なら、有限の表に正しい判定を記録できる。表にある場合だけ判定を訂正し、他は元の手続きを使う。許可集合は計算可枚挙のまま両条件を満たし、矛盾する。表の存在だけで十分であり、誤りを探す手続きは要らない。
 
-### 5.1　必ず答える計算可能な分類器は無限に多くの誤りを犯す
+### 5.1　全域計算可能な二値分類器は必ず無限に多くの誤りを犯す
 
-> **系 4.1。** $D$ を $1$ が警報を表す任意の全域計算可能な二値分類器とする。任意の自然数 $b$ に対し、符号が $b$ 以上で、$D(c)$ が $V(c)$ の真理値と異なる全域プログラム $c$ が存在する。
+> **系 4.1。** $D$ を $1$ が警報を表す全域計算可能な二値分類器とする。任意の $b$ に対し、符号が $b$ 以上のプログラムの中で、書き込まないものを誤検知するか、持続的に複製する全域プログラムを見逃す。
 
-完全な分類器があれば、陰性を許可の条件にすると定理 4 に反する。全域プログラムに対する誤りが有限個なら、その符号と正しい判定を有限の表に記録する。該当すれば訂正した値を返し、残りは元の分類器に任せる。これも全域計算可能であり、すべての全域プログラムで正しくなって矛盾する。表の存在だけで十分であり、誤りを実際に列挙する方法は必要ない。
+$A(c)\Longleftrightarrow D(c)=0$ として定理 4 を適用する。どちらも全域で、$D(c)$ は $V(c)$ の真理値と異なる。無限なのは二種類の誤りの和集合である。常に警報を出す分類器なら誤検知だけが起こる。
 
-量化の順序は「各分類器に反例がある」である。反例は分類器ごとに異なりうる。無限に多くの誤りが、合計確率の極めて小さい標本に集中することもある。従って実環境での誤り率は推定できない。
+反例は分類器によって異なりうる。無限に多くの誤りが占める確率は任意に小さくなりうるので、実運用での誤り率は推定できない。
 
 <!-- page -->
 
@@ -205,25 +209,25 @@ $$
 
 ## 7　形式化の範囲と検証方法
 
-Lean 4.37.1 と同版の mathlib を用いた。プログラム表現、万能評価器、パラメータ定理、第二再帰定理、停止集合の計算可枚挙性は mathlib を利用する。以下の主要な宣言はすべて `EDR` 名前空間にある。`Part` は結果が未定義になりうる計算、`REPred` は計算可枚挙述語を表す。
+Lean 4.37.1 と同版の mathlib を用いた。プログラム表現、万能評価器、パラメータ定理、再帰定理、停止集合の計算可枚挙性は mathlib による。表は `EDR` の主要な宣言を示す。`Part` は部分的な値、`REPred` は計算可枚挙述語を表す。
 
 | 結果 | ファイル | 主な宣言 |
 | --- | --- | --- |
 | 補題 1 | `Model.lean` | `not_extensional` |
 | 停止問題 | `Reduction.lean` | `halting_zero_diagonal` |
-| 定理 1 | `Reduction.lean` | `total_reduction` |
-| 定理 2 | `Recognition.lean` | `virus_re`、`virus_complete` |
-| 定理 3 | `SingleRun.lean` | `fixed_input_undecidable` |
-| 定理 4 | `Admission.lean` | `no_perfect_release` |
-| 系 4.1 | `Admission.lean` | `unbounded_errors` |
-| 定理 5 | `Enforcement.lean` | `committed_iff` |
-| 観測の判定基準 | `Enforcement.lean` | `observation_criterion` |
+| 定理 1 | `Reduction.lean` | `total_reduction`, `gap_reduction` |
+| 定理 2 | `Recognition.lean` | `virus_re`, `virus_complete`, `virus_not_co_re` |
+| 定理 3 | `SingleRun.lean` | `fixed_input_undecidable`, `inspectRun_partrec`, `inspectRun_spec` |
+| 定理 4 | `Admission.lean` | `no_perfect_release`, `unbounded_release_errors` |
+| 系 4.1 | `Admission.lean` | `unbounded_gap_errors`, `unbounded_errors` |
+| 定理 5 | `Enforcement.lean` | `deny_primrec`, `committed_iff` |
+| 観測の判定基準 | `Enforcement.lean` | `observation_criterion`, `output_only_impossible` |
 
-リポジトリのルートで `lake build` を実行して証明をコンパイルする。`lake env lean Audit.lean` は公開宣言が依存する公理を検査し、`propext`、`Classical.choice`、`Quot.sound` だけを許す。`lake env leanchecker EDR` は各モジュールのインポート環境で宣言を再検査する。特定のバイナリ形式、OS、商用製品から本モデルへの意味を保存する変換は形式化していない。
+ルートで `lake --wfail build` を実行し、証明と `PaperClaims.lean` の回帰テストを検査する。`lake env lean -DwarningAsError=true Audit.lean` は公開宣言が推移的に依存する公理として `propext`、`Classical.choice`、`Quot.sound` だけを許す。`lake env leanchecker -v EDR PaperClaims` で証明とテストをカーネルで再検査する。実製品への適用には別途、意味を保存する変換の証明が必要である。
 
 ### 関連研究と参考文献
 
-チューリングは決定不能性の研究の基礎を築いた [1]。Cohen はウイルス防御の理論的限界を論じた [2]。Bonfante らは再帰定理で自己複製を特徴づけ [3]、Schneider は実行時監視で強制できる方針を研究した [4]。本稿は部分再帰関数の形式化 [5, 6] に基づき、全域プログラムへの帰着、最終的な実行許可、事象の仲介を同じモデルで比較する。
+決定不能性 [1]、ウイルス防御の限界 [2]、再帰定理による複製 [3]、実行時監視 [4] を背景に、部分再帰関数の形式化 [5, 6] を用いた。Case と Moelius は特定のウイルスを見逃さない全域的な判定を調べた [7]。本稿はコード自身の複製を扱い、許可の無期限保留を認める。
 
 [1] A. M. Turing. [On Computable Numbers, with an Application to the Entscheidungsproblem](https://theory.stanford.edu/~trevisan/cs172-07/turing36.pdf). Proceedings of the London Mathematical Society, 42, 230–265, 1936–1937.
 
@@ -233,6 +237,8 @@ Lean 4.37.1 と同版の mathlib を用いた。プログラム表現、万能�
 
 [4] F. B. Schneider. [Enforceable Security Policies](https://www.cs.cornell.edu/fbs/publications/EnfSecPols.pdf). ACM Transactions on Information and System Security, 3(1), 30–50, 2000.
 
-[5] M. Carneiro. [Formalizing Computability Theory via Partial Recursive Functions](https://arxiv.org/abs/1810.08380). arXiv:1810.08380, 2019.
+[5] M. Carneiro. [Formalizing Computability Theory via Partial Recursive Functions](https://doi.org/10.4230/LIPIcs.ITP.2019.12). ITP 2019, LIPIcs 141, 12:1–12:17.
 
 [6] Lean mathlib community. [PartrecCode](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/PartrecCode.lean), [Halting](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/Halting.lean), [Reduce](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/Reduce.lean). mathlib v4.37.1.
+
+[7] J. Case and S. E. Moelius III. [Cautious Virus Detection in the Extreme](https://www.eecis.udel.edu/~case/papers/v_plas.pdf). PLAS 2007, 47–51.

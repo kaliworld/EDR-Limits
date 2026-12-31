@@ -1,4 +1,4 @@
-name: Lean verification
+name: Proofs and papers
 
 on:
   push:
@@ -26,9 +26,19 @@ jobs:
           use-github-cache: "false"
       - name: Fetch only the required mathlib modules
         run: lake exe cache get Mathlib.Computability.Halting Mathlib.Computability.Reduce
-      - name: Compile proofs
-        run: lake build
-      - name: Check axiom dependencies and examples
-        run: lake env lean Audit.lean
-      - name: Replay project declarations
-        run: lake env leanchecker -v EDR
+      - name: Compile proofs and check the statements in the paper
+        run: lake --wfail build
+      - name: Check axiom dependencies
+        run: lake env lean -DwarningAsError=true Audit.lean
+      - name: Replay library and regression tests
+        run: lake env leanchecker -v EDR PaperClaims
+
+  editions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Check all five editions and the table parser
+        run: python3 -m unittest discover -s paper -v
