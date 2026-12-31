@@ -29,7 +29,7 @@ def tables(text):
 
 def local_links(path):
     return {path.parent.joinpath(s.split("#")[0]).resolve()
-            for s in re.findall(r"\]\(([^)]+)\)", read(path)) if not s.startswith("https://")}
+            for s in re.findall(r"\]\(([^)]+)\)", read(path)) if not s.startswith(("https://", "#"))}
 
 
 class Tables(unittest.TestCase):
@@ -54,19 +54,41 @@ class Tables(unittest.TestCase):
 
 
 class Editions(unittest.TestCase):
+    def test_reader_sections(self):
+        notes = {
+            "en": ("To the reader", "by a human", "The reduction"),
+            "zh": ("写给读者的话", "人类编写", "归约如何工作"),
+            "ja": ("読者の皆さまへ", "人間が執筆", "帰着の仕組み"),
+            "ko": ("독자 여러분께", "사람이 직접 작성", "환원 방법"),
+            "ru": ("Читателям", "написан человеком", "Как устроено сведение"),
+        }
+        for lang, (name, _) in EDITIONS.items():
+            with self.subTest(lang=lang):
+                title, byline, heading = notes[lang]
+                text = read(ROOT / name)
+                self.assertTrue(text.startswith("# EDR Limits\n"))
+                intro, note = text.split('<a name="to-the-reader"></a>\n\n')
+                self.assertIn(f"[{title}](#to-the-reader)", intro)
+                quote, section, _ = note.partition(f"\n\n## {heading}\n")
+                self.assertTrue(section)
+                credit, _, body = quote.partition("\n>\n")
+                self.assertTrue(credit.startswith(f"> **{title}**"))
+                self.assertIn(byline, credit)
+                self.assertRegex(body, r"^> \S")
+                self.assertTrue(all(line.startswith(">") for line in body.splitlines()))
+                if lang != "zh":
+                    self.assertIn("(README.zh-CN.md#to-the-reader)", credit)
+                    self.assertIn("ИИ" if lang == "ru" else "AI", credit)
+
     def test_links_and_navigation(self):
-        readers = ROOT / "TO_READERS.md"
-        guide = local_links(readers)
-        for target in guide:
-            self.assertTrue(target.is_file(), f"{readers.name} links to {target}")
+        readmes = {ROOT / name for name, _ in EDITIONS.values()}
         for lang, (name, stem) in EDITIONS.items():
             with self.subTest(lang=lang):
                 readme = ROOT / name
                 paper = ROOT / "paper" / (stem + ".md")
                 pdf = ROOT / "output" / "pdf" / (stem + ".pdf")
-                self.assertIn(readers, local_links(readme))
+                self.assertLessEqual(readmes - {readme}, local_links(readme))
                 for path in (readme, paper):
-                    self.assertIn(path, guide)
                     targets = local_links(path)
                     for target in targets:
                         self.assertTrue(target.is_file(), f"{path.name} links to {target}")

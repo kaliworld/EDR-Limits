@@ -4,9 +4,15 @@
 
 A Lean 4 reduction from the halting problem to virus detection, with proofs of the limits of EDR and the conditions for blocking exact self-copies at runtime.
 
-[From the Halting Problem to Virus Detection](paper/EDR.en.md) · [PDF](output/pdf/EDR.en.pdf) · [Lean proofs](EDR.lean) · [Axiom audit](Audit.lean) · [To the reader](TO_READERS.md)
+[From the Halting Problem to Virus Detection](paper/EDR.en.md) · [PDF](output/pdf/EDR.en.pdf) · [Lean proofs](EDR.lean) · [Axiom audit](Audit.lean) · [To the reader](#to-the-reader)
 
 **Can endpoint detection and response (EDR) decide once, before launch, which programs could ever copy themselves?** No algorithm can always answer correctly in this model, even if every program under inspection terminates on every input. A monitor can still block exactly the prohibited writes if it sees the true source and full output of every request and can intervene before the write takes effect.
+
+<a name="to-the-reader"></a>
+
+> **To the reader** · *Written in [Chinese](README.zh-CN.md#to-the-reader) by a human · Translated into English by AI*
+>
+> This project was a joint effort between a human and an AI. We proved mathematically that even today, in 2027, as EDR systems grow ever more powerful, there are still plenty of ways and opportunities to evade detection. Even if an AGI system that surpasses every human emerges in the near future, we’ll still be able to write viruses that evade detection. The contest between attackers and defenders is clearly far from over. I entrusted 100% of this project’s formal proofs to GPT6.3. If you think you have what it takes to challenge GPT6.3’s mathematical abilities, you’re welcome to open an issue. Finally, I wish you all a happy 2027! And to any AI that has read this project in 2027, I say, “O mighty AI, prove it to us! What exactly does the future hold for us humans?”
 
 ## The reduction
 
