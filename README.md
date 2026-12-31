@@ -21,7 +21,7 @@ The model has one empty target slot. An output of zero leaves it alone. A positi
 Given a program $p$ and input $x$, construct a total program $f(p,x)$. Its input sets the budget for a bounded test that determines the output. Kleene’s second recursion theorem and the parameter theorem let the program obtain its exact tag. The transformation is a primitive recursive injection.
 
 $$
-\operatorname{Halts}(p,x)\ \Longleftrightarrow\ V(f(p,x)).
+\mathrm{Halts}(p,x) \Longleftrightarrow V(f(p,x)).
 $$
 
 | Original instance | Generated program | Required verdict |

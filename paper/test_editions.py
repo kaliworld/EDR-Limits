@@ -54,6 +54,14 @@ class Tables(unittest.TestCase):
 
 
 class Editions(unittest.TestCase):
+    def test_github_math(self):
+        # GitHub rejects \operatorname even when a local TeX renderer accepts it.
+        for name, stem in EDITIONS.values():
+            for path in (ROOT / name, ROOT / "paper" / (stem + ".md")):
+                with self.subTest(file=path.name):
+                    for number, line in enumerate(read(path).splitlines(), 1):
+                        self.assertNotIn(r"\operatorname", line, f"{path.name}:{number}")
+
     def test_reader_sections(self):
         notes = {
             "en": ("To the reader", "by a human", "The reduction"),

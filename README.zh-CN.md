@@ -21,7 +21,7 @@
 给定程序 $p$ 和输入 $x$，构造总停机的待测程序 $f(p,x)$。模板把输入当作预算，按有界求值的结果决定输出。Kleene 第二递归定理和参数化定理让程序取得自己的精确标记。这个变换是原始递归单射。
 
 $$
-\operatorname{Halts}(p,x)\ \Longleftrightarrow\ V(f(p,x)).
+\mathrm{Halts}(p,x) \Longleftrightarrow V(f(p,x)).
 $$
 
 | 原实例 | 待测程序的表现 | 理想检测器必须回答 |
