@@ -8,7 +8,7 @@ endlessparadox · GPT 6.3 Astra
 
 ## Abstract
 
-Can an endpoint detection and response (EDR) system make one final decision for every program, allowing all harmless programs and blocking every virus? In a model of exact self-copying, we give an injective primitive recursive reduction from the halting problem to virus recognition. Every program produced by the reduction terminates on every input. Depending on the original instance, it either stays silent on all inputs or copies itself on every sufficiently large input. Every total computable binary classifier therefore errs on infinitely many program codes. Even a system that can wait forever on dangerous programs cannot guarantee eventual admission of all safe programs while keeping every dangerous program out.
+Can endpoint detection and response (EDR) make one final decision before launch, allowing all harmless programs and blocking every virus? For exact self-copying, we give an injective primitive recursive reduction from halting to virus recognition. Each resulting program terminates on every input. It either stays silent or copies itself on every sufficiently large input. Even with unlimited waiting, any computably enumerable admission rule fails on infinitely many codes across these two classes.
 
 The timing of the decision matters. If a trusted monitor sees the source and full output of every write before it takes effect, a computable rule can block exactly the prohibited copies. We formalize both results in Lean 4 and identify the assumptions behind each guarantee.
 
@@ -75,7 +75,7 @@ $$
 B(a,n)\Rightarrow H(a),\qquad H(a)\Rightarrow\exists k\;\forall n\geq k,\ B(a,n).
 $$
 
-We use the input $n$ of the program under test as its budget. Each run performs one bounded trial. Asking whether some run copies the program quantifies over all budgets. We seek the following pointwise equations, where $0$ means no action.
+The input $n$ supplies the budget. The template uses one bounded test to define the output. Quantifying over inputs covers all budgets. The equations specify results without giving a cost or call count for an implementation. Here $0$ means no action.
 
 $$
 B(a,n)\Rightarrow\varphi_{f(a)}(n)=\tau(f(a)),\qquad
@@ -96,7 +96,7 @@ Substitution gives the desired equations. Encoding and specialization are primit
 
 ### 3.3  A checkable example
 
-Take the constant-zero program $p$ and input $x=2$. Even for this program the evaluator requires a budget strictly greater than the input. Budget $2$ yields no result and budget $3$ yields $0$. Thus the generated program stays silent on input $2$ and emits its tag on input $3$. Only the existence of the original result matters, whatever its value. `Audit.lean` checks both budgets by reducing the definitions.
+Take $p$ to be `Code.zero` and $x=2$. Budget $2$ fails and budget $3$ yields $0$. The generated program is silent on input $2$ and emits its tag on $3$. The code matters. `Code.comp .zero .succ` also returns zero everywhere, but passes $3$ to the outer operation and needs budget $4$. `PaperClaims.lean` checks both codes and both outputs of the generated program.
 
 <!-- page -->
 
@@ -136,34 +136,38 @@ For a known input $n_0$, the predicate $V_{n_0}(c)$ asks whether this one run co
 
 ## 5  Can EDR wait until it knows a program is safe?
 
-Suppose an EDR system grants irrevocable permission and never intervenes after admission. Write $A(c)$ if it eventually admits program $c$. Analysis may involve static scanning, bounded simulation or progressively larger budgets. If an effective procedure can grant admission at a finite stage, then $A$ is computably enumerable. No uniform timeout is required, and the system may remain silent when it withholds permission.
+Admission is irrevocable and ends all intervention. Write $A(c)$ if program $c$ eventually obtains permission. If an effective procedure issues each grant at a finite stage, $A$ is computably enumerable. Non-admission includes refusal and waiting forever.
 
-Let $T(c)$ mean that the program halts on every input. Consider two classes with sharply different behavior.
+Write $T(c)$ for termination on all inputs, $Q$ for silence and $R$ for persistent copying.
 
 $$
 Q(c)\ \Longleftrightarrow\ \forall n,\ \varphi_c(n)=0,\qquad
 R(c)\ \Longleftrightarrow\ \exists k\;\forall n\geq k,\ \varphi_c(n)=\tau(c).
 $$
 
-> **Theorem 4. Limits of eventual admission.** No computably enumerable predicate $A$ eventually admits every program in $Q$ while never admitting any program satisfying $T\land R$.
+> **Theorem 4. Infinitely many admission errors.** For every computably enumerable release set $A$ and every natural number $b$, there is a program $c$ such that
 
-**Proof.** Suppose such an $A$ exists. Submit $f(a)$ from Theorem 1. If the original instance diverges, $f(a)$ belongs to $Q$ and will eventually be admitted. If it halts, $f(a)$ satisfies $T\land R$ and will never be admitted. Therefore
+$$
+e(c)\geq b\ \land\ [(Q(c)\land\neg A(c))\ \vee\ (T(c)\land R(c)\land A(c))].
+$$
+
+**Proof.** First suppose all silent programs are admitted and no total persistent copier is admitted. Take $f$ from Section 3.2. By `gap_reduction`, $f(a)$ satisfies $Q$ if the instance diverges and $T\land R$ if it halts. Thus
 
 $$
 A(f(a))\ \Longleftrightarrow\ \neg H(a).
 $$
 
-This semi-decides nonhalting. Take $a=(p,0)$ and alternate steps of $p$ on input zero with steps of the admission procedure. One of them must succeed. That would decide halting on input $0$, contradicting Section 2.3.
+This semi-decides nonhalting. With $a=(p,0)$, interleaving $p$ on input $0$ with the admission procedure decides halting, contradicting Section 2.3. The same argument covers admission by enumerating finite, computably checkable certificates.
 
-If admission requires a finite, computably checkable certificate, enumerating certificates recognizes the admission set. The same contradiction applies. Safety proofs can cover some programs. No such proof system can certify every silent program while excluding every total program that copies itself on all sufficiently large inputs.
+If all errors had indices below $b$, a finite table could correct those answers. Use the table on a match and the original procedure elsewhere. The release set remains computably enumerable and now meets both guarantees, a contradiction. Only existence of the table is needed, without any procedure to find the errors.
 
-### 5.1  Every total computable classifier makes infinitely many errors
+### 5.1  Every total computable binary classifier makes infinitely many errors
 
-> **Corollary 4.1.** Let $D$ be a total computable binary classifier with $1$ denoting an alarm. For every natural number $b$, there exists a total program $c$ with code at least $b$ such that $D(c)$ differs from the truth value of $V(c)$.
+> **Corollary 4.1.** Let $D$ be a total computable binary classifier with $1$ denoting an alarm. For every $b$, some program of index at least $b$ is either a silent program that $D$ flags or a total persistent copier that $D$ misses.
 
-If a perfect classifier existed, granting permission on its negative verdicts would contradict Theorem 4. If a classifier erred on only finitely many total programs, store their codes and correct labels in a finite table. Return the corrected label on a match and otherwise use the original classifier. This total computable procedure would be correct on all total programs, a contradiction. The proof needs only the existence of the table. It does not require a way to find the errors.
+Apply Theorem 4 with $A(c)\Longleftrightarrow D(c)=0$. In either case the program is total and $D(c)$ disagrees with $V(c)$. The two kinds of errors together form an infinite set. A classifier that always raises an alarm makes only false positives.
 
-The order of quantifiers matters. Each classifier has counterexamples, which may differ across classifiers. Infinitely many errors can lie on samples of arbitrarily small probability mass. The result gives no estimate of a deployed system’s error rate.
+Counterexamples may depend on the classifier. Infinitely many errors can have arbitrarily small total probability. The theorem gives no estimate of a deployed system’s error rate.
 
 <!-- page -->
 
@@ -205,25 +209,25 @@ Applying Theorem 4 to another language or policy requires an effective embedding
 
 ## 7  Formalization and verification
 
-The proofs use Lean 4.37.1 and the matching mathlib release. The library supplies the program representation, universal evaluator, parameter theorem, second recursion theorem and computable enumerability of the halting set. The main declarations below belong to the `EDR` namespace. `Part` denotes a possibly undefined computation, and `REPred` a computably enumerable predicate.
+Lean 4.37.1 and mathlib of the same version supply program codes, evaluation, specialization, the recursion theorem and enumerability of halting. The table lists results in `EDR`. The type `Part` models partial values and `REPred` denotes computable enumerability.
 
-| Result | File | Main declaration |
+| Result | File | Main declarations |
 | --- | --- | --- |
 | Lemma 1 | `Model.lean` | `not_extensional` |
 | Halting problem | `Reduction.lean` | `halting_zero_diagonal` |
-| Theorem 1 | `Reduction.lean` | `total_reduction` |
-| Theorem 2 | `Recognition.lean` | `virus_re`, `virus_complete` |
-| Theorem 3 | `SingleRun.lean` | `fixed_input_undecidable` |
-| Theorem 4 | `Admission.lean` | `no_perfect_release` |
-| Corollary 4.1 | `Admission.lean` | `unbounded_errors` |
-| Theorem 5 | `Enforcement.lean` | `committed_iff` |
-| Observability | `Enforcement.lean` | `observation_criterion` |
+| Theorem 1 | `Reduction.lean` | `total_reduction`, `gap_reduction` |
+| Theorem 2 | `Recognition.lean` | `virus_re`, `virus_complete`, `virus_not_co_re` |
+| Theorem 3 | `SingleRun.lean` | `fixed_input_undecidable`, `inspectRun_partrec`, `inspectRun_spec` |
+| Theorem 4 | `Admission.lean` | `no_perfect_release`, `unbounded_release_errors` |
+| Corollary 4.1 | `Admission.lean` | `unbounded_gap_errors`, `unbounded_errors` |
+| Theorem 5 | `Enforcement.lean` | `deny_primrec`, `committed_iff` |
+| Observability | `Enforcement.lean` | `observation_criterion`, `output_only_impossible` |
 
-Run `lake build` in the repository root to compile the proofs. The command `lake env lean Audit.lean` checks the axiom dependencies of public declarations, allowing only `propext`, `Classical.choice` and `Quot.sound`. Run `lake env leanchecker EDR` to replay the project declarations in each module’s import environment. The formalization supplies no semantics-preserving translation from any particular binary format, operating system or commercial product into this model.
+Run `lake --wfail build` at the repository root to compile the proofs and tests in `PaperClaims.lean`. The command `lake env lean -DwarningAsError=true Audit.lean` allows only `propext`, `Classical.choice` and `Quot.sound` as transitive axioms of public declarations. Run `lake env leanchecker -v EDR PaperClaims` for kernel replay. Applying the model to a product requires a separate translation proof.
 
 ### Related work and references
 
-Turing laid the foundations for the study of undecidability [1]. Cohen studied the theoretical limits of virus defense [2]. Bonfante and colleagues characterized replication using recursion theorems [3]. Schneider studied policies enforceable by runtime monitoring [4]. Following the formalization of partial recursive functions [5, 6], we compare a reduction to total programs, eventual admission and event mediation in a single model.
+Our model draws on work on undecidability [1], virus defense [2], replication via recursion theorems [3], runtime monitoring [4] and formalized partial recursion [5, 6]. Case and Moelius study total detectors with no misses for a given virus [7]. Here the property is exact self-copying and admission may wait forever.
 
 [1] A. M. Turing. [On Computable Numbers, with an Application to the Entscheidungsproblem](https://theory.stanford.edu/~trevisan/cs172-07/turing36.pdf). Proceedings of the London Mathematical Society, 42, 230–265, 1936–1937.
 
@@ -233,6 +237,8 @@ Turing laid the foundations for the study of undecidability [1]. Cohen studied t
 
 [4] F. B. Schneider. [Enforceable Security Policies](https://www.cs.cornell.edu/fbs/publications/EnfSecPols.pdf). ACM Transactions on Information and System Security, 3(1), 30–50, 2000.
 
-[5] M. Carneiro. [Formalizing Computability Theory via Partial Recursive Functions](https://arxiv.org/abs/1810.08380). arXiv:1810.08380, 2019.
+[5] M. Carneiro. [Formalizing Computability Theory via Partial Recursive Functions](https://doi.org/10.4230/LIPIcs.ITP.2019.12). ITP 2019, LIPIcs 141, 12:1–12:17.
 
 [6] Lean mathlib community. [PartrecCode](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/PartrecCode.lean), [Halting](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/Halting.lean), [Reduce](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/Reduce.lean). mathlib v4.37.1.
+
+[7] J. Case and S. E. Moelius III. [Cautious Virus Detection in the Extreme](https://www.eecis.udel.edu/~case/papers/v_plas.pdf). PLAS 2007, 47–51.

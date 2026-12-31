@@ -64,44 +64,70 @@ theorem no_partial_detector {d : Code →. Bool} (hd : Partrec d) :
   exact ⟨fun c h => (good c h.total).mpr h.clean,
     fun c ht h hv => (good c ht).mp hv h.virus⟩
 
-/-- A true verdict means alarm (or deny). Either a total copier is missed
-or a total non-copier is flagged. This makes the quantifier order explicit. -/
-theorem detector_error {d : Code → Bool} (hd : Computable d) :
-    ∃ c, Total c ∧ ((Virus c ∧ d c = false) ∨ (¬Virus c ∧ d c = true)) := by
-  by_contra h
-  apply no_partial_detector hd.partrec
-  intro c ht
-  change false ∈ Part.some (d c) ↔ ¬Virus c
-  simp only [Part.mem_some_iff]
-  constructor
-  · exact fun he hv => h ⟨c, ht, Or.inl ⟨hv, he.symm⟩⟩
-  · intro hn
-    cases he : d c with
-    | false => rfl
-    | true => exact (h ⟨c, ht, Or.inr ⟨hn, he⟩⟩).elim
+/-- Replacing a single answer by a fixed truth value preserves enumerability.
+The assertion is existential. It provides no uniform decision procedure for b. -/
+private theorem release_replace_one {allow : Code → Prop} (he : REPred allow) (k : ℕ) (b : Prop) :
+    REPred (fun c => if Encodable.encode c = k then b else allow c) := by
+  classical
+  have hb : REPred (fun _ : Code => b) := by
+    apply ComputablePred.to_re
+    exact ComputablePred.computable_iff.mpr
+      ⟨fun _ => decide b, Computable.const _, funext fun _ => propext (by simp)⟩
+  have test : Computable (fun c : Code => decide (Encodable.encode c = k)) :=
+    (Primrec.eq.comp Primrec.encode (Primrec.const k)).decide.to_comp
+  unfold REPred at he hb ⊢
+  refine (Partrec.cond test hb he).of_eq fun c => ?_
+  refine Part.ext fun u => ?_
+  by_cases h : Encodable.encode c = k <;> simp [Part.mem_assert_iff, h]
 
-/-- Errors occur at arbitrarily large code indices. If a detector were wrong
-only finitely often, those finitely many answers could be hard-coded.
-This says nothing quantitative about the density of the errors. -/
+/-- At arbitrarily large code indices, a computably enumerable release set
+violates one of the two promises. Non-release includes waiting forever. -/
+theorem unbounded_release_errors (k : ℕ) {allow : Code → Prop} (he : REPred allow) :
+    ∃ c, k ≤ Encodable.encode c ∧
+      ((Quiet c ∧ ¬ allow c) ∨ (Total c ∧ PersistentCopy c ∧ allow c)) := by
+  classical
+  induction k generalizing allow with
+  | zero =>
+    by_contra h
+    apply no_perfect_release he
+    refine ⟨fun c hq => ?_, fun c ht hr ha =>
+      h ⟨c, Nat.zero_le _, Or.inr ⟨ht, hr, ha⟩⟩⟩
+    by_contra hn
+    exact h ⟨c, Nat.zero_le _, Or.inl ⟨hq, hn⟩⟩
+  | succ k ih =>
+    let p := Denumerable.ofNat Code k
+    obtain ⟨c, hle, err⟩ := ih (release_replace_one he k (¬ Virus p))
+    by_cases hc : Encodable.encode c = k
+    · have hp : p = c := by simp [p, ← hc]
+      simp only [ite_eq_left hc, hp, not_not] at err
+      rcases err with ⟨hq, hv⟩ | ⟨_, hr, hn⟩
+      · exact (hq.clean hv).elim
+      · exact (hn hr.virus).elim
+    · exact ⟨c, Nat.lt_of_le_of_ne hle (Ne.symm hc), by simpa [hc] using err⟩
+
+/-- For a total classifier the counterexamples may be confined to the two
+classes of §5. This does not assert that each error type occurs. -/
+theorem unbounded_gap_errors (k : ℕ) {d : Code → Bool} (hd : Computable d) :
+    ∃ c, k ≤ Encodable.encode c ∧
+      ((Quiet c ∧ d c = true) ∨ (Total c ∧ PersistentCopy c ∧ d c = false)) := by
+  have hp : ComputablePred (fun c => d c = true) :=
+    ComputablePred.computable_iff.mpr ⟨d, hd, rfl⟩
+  simpa using unbounded_release_errors k hp.not.to_re
+
+/-- Forgetting which promise holds gives the usual classifier error.
+Unbounded indices imply no quantitative bound on the density of errors. -/
 theorem unbounded_errors (k : ℕ) {d : Code → Bool} (hd : Computable d) :
     ∃ c, k ≤ Encodable.encode c ∧ Total c ∧
       ((Virus c ∧ d c = false) ∨ (¬Virus c ∧ d c = true)) := by
-  classical
-  induction k generalizing d with
-  | zero =>
-    obtain ⟨c, ht, he⟩ := detector_error hd
-    exact ⟨c, Nat.zero_le _, ht, he⟩
-  | succ k ih =>
-    let p := Denumerable.ofNat Code k
-    let bit := decide (Virus p)
-    let patch := fun c : Code => bif decide (Encodable.encode c = k) then bit else d c
-    have hp : Computable patch :=
-      (Primrec.eq.comp Primrec.encode (Primrec.const k)).decide.to_comp.cond
-        (Computable.const bit) hd
-    obtain ⟨c, hle, ht, he⟩ := ih hp
-    by_cases hc : Encodable.encode c = k
-    · have hcp : p = c := by simp [p, ← hc]
-      simp [patch, hc, bit, hcp] at he
-    · exact ⟨c, Nat.lt_of_le_of_ne hle (Ne.symm hc), ht, by simpa [patch, hc] using he⟩
+  obtain ⟨c, hk, err⟩ := unbounded_gap_errors k hd
+  rcases err with ⟨hq, alarm⟩ | ⟨ht, hr, missed⟩
+  · exact ⟨c, hk, hq.total, Or.inr ⟨hq.clean, alarm⟩⟩
+  · exact ⟨c, hk, ht, Or.inl ⟨hr.virus, missed⟩⟩
+
+/-- True means alarm. Every total computable classifier errs on a total program. -/
+theorem detector_error {d : Code → Bool} (hd : Computable d) :
+    ∃ c, Total c ∧ ((Virus c ∧ d c = false) ∨ (¬Virus c ∧ d c = true)) := by
+  obtain ⟨c, _, ht, err⟩ := unbounded_errors 0 hd
+  exact ⟨c, ht, err⟩
 
 end EDR

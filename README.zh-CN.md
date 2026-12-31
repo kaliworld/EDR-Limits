@@ -12,7 +12,7 @@
 
 程序向一个初始为空的抽象位置提交自然数。零表示不写，正数表示安装该数减一所编码的程序。谓词 $V(c)$ 表示存在某个输入，使程序 $c$ 输出自己的完整编码加一。模型约定这种复制未经授权。这里不涉及真实文件、操作系统或恶意代码样本。
 
-给定程序 $p$ 和输入 $x$，构造总停机的待测程序 $f(p,x)$。每次输入一个预算，只做一次有界求值。用 Kleene 第二递归定理和参数化定理保证程序能得到自己的精确标记，并证明从实例到程序的变换是原始递归单射。
+给定程序 $p$ 和输入 $x$，构造总停机的待测程序 $f(p,x)$。模板把输入当作预算，按有界求值的结果决定输出。Kleene 第二递归定理和参数化定理让程序取得自己的精确标记。这个变换是原始递归单射。
 
 $$
 \operatorname{Halts}(p,x)\ \Longleftrightarrow\ V(f(p,x)).
@@ -23,7 +23,7 @@ $$
 | 不停机 | 每个输入都返回零 | 放行 |
 | 停机 | 所有足够大的输入都返回自身标记 | 拦截 |
 
-因此，一次完美检测就能求解停机问题。即使允许系统对危险样本永远不答复，只要它最终放行所有始终静默的程序，且从不放行持续复制的程序，就能半判定不停机，同样矛盾。
+因此，一次完美检测就能求解停机问题。即使允许无限期等待，只要最终放行的程序集合可计算枚举，错误仍会出现在任意大的编码上。要么某个始终静默的程序一直得不到放行，要么某个总停机且持续复制的程序得到放行。这里的持续复制指在所有足够大的输入上都复制自身。
 
 ## 机器检查了哪些结论
 
@@ -33,10 +33,10 @@ $$
 | [Reduction.lean](EDR/Reduction.lean) | `halting_zero_diagonal` 证明停机不可判定，`total_reduction` 给出总程序归约，`halts_oneOne_virus` 给出 $H\leq_1 V$。 |
 | [Recognition.lean](EDR/Recognition.lean) | `virus_re`、`virus_complete` 和 `virus_not_co_re` 证明正例可计算枚举且完备，反例不可计算枚举。 |
 | [SingleRun.lean](EDR/SingleRun.lean) | 固定一次输入后，任意偏程序上的问题仍不可判定。承诺该次运行终止时，`inspectRun_spec` 给出模拟判决。 |
-| [Admission.lean](EDR/Admission.lean) | `no_perfect_release` 排除完美最终放行，`unbounded_errors` 证明每个总可计算二分类器在无穷多个总程序编码上出错。 |
+| [Admission.lean](EDR/Admission.lean) | `no_perfect_release` 排除完美放行。`unbounded_release_errors` 证明两类错误合计无穷。`unbounded_gap_errors` 将结论用于总可计算二分类器，推出 `unbounded_errors`。 |
 | [Enforcement.lean](EDR/Enforcement.lean) | `committed_iff` 证明完全仲裁下的写入规则精确，`output_only_impossible` 证明只看输出不足以判断。 |
 
-“无穷多个错误”没有给出现实流量上的错误率下界，也不意味着存在一个能骗过所有系统的共同样本。对实际端点系统套用结论前，需证明其可表达这些实例，且策略按上述规格区分两类程序。受限语言、有限评测集、运行时撤权与单项事件控制有各自的适用条件。
+两种错误未必都会发生。例如，始终报警只会产生误报。无穷多个错误不能推出所有分类器都有同一个反例，也无法给出现实流量上的正错误率下界。应用于具体系统前，须证明系统能忠实表达这些实例，且策略需要区分这两类程序。受限语言、有限测试集和可撤销的权限需分别分析。
 
 ## 复现 Lean 验证
 
@@ -44,12 +44,12 @@ $$
 
 ```sh
 lake exe cache get Mathlib.Computability.Halting Mathlib.Computability.Reduce
-lake build
-lake env lean Audit.lean
-lake env leanchecker -v EDR
+lake --wfail build
+lake env lean -DwarningAsError=true Audit.lean
+lake env leanchecker -v EDR PaperClaims
 ```
 
-第一条命令只取相关模块的二进制缓存。`Audit.lean` 还核验了论文第 3.3 节的两个例子，并遍历 `EDR` 命名空间下的公开声明，检查传递公理依赖。只允许 `propext`、`Classical.choice`、`Quot.sound`。最后一条命令使用 Lean 自带的内核重放工具复核项目模块。仓库提供[自动验证工作流](.github/workflows/verify.yml)。
+默认构建会运行 [PaperClaims.lean](PaperClaims.lean)。它独立写出主要定理的假设和结论，检查第 3.3 节的两个常零代码及待测程序的输出。也可用 `lake test` 单独检查。`Audit.lean` 检查 `EDR` 公开声明的传递公理依赖，只允许 `propext`、`Classical.choice`、`Quot.sound`。最后一条命令用 Lean 内核重放项目和测试模块。参见[自动验证工作流](.github/workflows/verify.yml)。
 
 若使用已解压到仓库 `.local` 目录的便携版 Lean，可在当前 PowerShell 会话中先运行
 
@@ -68,3 +68,5 @@ python -m venv .venv
 ```
 
 以上命令重建五份 PDF。在虚拟环境里用 `python paper/render.py zh` 可以只生成中文版。可选语言代码为 `zh`、`ja`、`en`、`ko`、`ru`。主要文献、mathlib 源码链接及形式化声明索引见[论文第 7 节](paper/EDR.md)。
+
+在相同字体和依赖环境下运行 `.\.venv\Scripts\python.exe paper/render.py --check`，可逐字节核对仓库中的 PDF，不覆盖文件。`python -m unittest discover -s paper -v` 只需 Python 标准库，可在各平台检查五种语言的公式、声明索引、命令、链接与表格。

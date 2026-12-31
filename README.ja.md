@@ -12,7 +12,7 @@ Lean 4 で停止問題をウイルス検出に帰着させ、EDR の事前判定
 
 初めは空の領域にプログラムが自然数を送ります。ゼロなら書き込まず、正ならその値から 1 を引いた符号のプログラムを置きます。述語 $V(c)$ は、ある入力でプログラム $c$ が自身の完全な符号に 1 を加えた値を出力することを表します。モデルではこの複製を無許可とみなします。実際のファイルや OS、マルウェアの検体は使いません。
 
-プログラム $p$ と入力 $x$ から、必ず停止するプログラム $f(p,x)$ を作ります。入力を評価の上限として、一回の実行につき一度だけ有界評価を行います。クリーネの第二再帰定理とパラメータ定理で自身のタグを参照できるようにし、この変換が原始再帰的な単射であることを示します。
+プログラム $p$ と入力 $x$ から、必ず停止するプログラム $f(p,x)$ を作ります。テンプレートは入力を上限とする有界評価で出力を定めます。クリーネの第二再帰定理とパラメータ定理で自身のタグを参照できるようにし、この変換が原始再帰的な単射であることを示します。
 
 $$
 \operatorname{Halts}(p,x)\ \Longleftrightarrow\ V(f(p,x)).
@@ -23,7 +23,7 @@ $$
 | 停止しない | すべての入力でゼロを返す | 許可 |
 | 停止する | 十分大きなすべての入力で自身のタグを返す | 拒否 |
 
-完全な検出器を一度呼び出せば停止問題が解けてしまいます。危険なプログラムへの回答を無期限に保留しても、書き込みのないプログラムをすべていずれ許可し、持続的に複製するものを一切許可しないなら、非停止が半決定できて矛盾します。
+完全な判定を一度行えば停止問題が解けます。待ち時間を無制限にしても、許可集合が計算可枚挙なら、いくら大きな符号を下限にしても誤りが残ります。まったく書き込まないプログラムがいつまでも許可されないか、全入力で停止し十分大きな入力では必ず複製するプログラムが許可されます。
 
 ## Lean で検証した内容
 
@@ -33,10 +33,10 @@ $$
 | [Reduction.lean](EDR/Reduction.lean) | `halting_zero_diagonal` は対角線論法による証明、`total_reduction` は全域プログラムへの帰着、`halts_oneOne_virus` は $H\leq_1 V$ の証明です。 |
 | [Recognition.lean](EDR/Recognition.lean) | `virus_re`、`virus_complete`、`virus_not_co_re` で計算可枚挙完全性と、補集合が計算可枚挙でないことを示します。 |
 | [SingleRun.lean](EDR/SingleRun.lean) | 入力を固定しても任意の部分プログラムでは決定不能です。その実行の停止が保証される場合の判定を `inspectRun_spec` が記述します。 |
-| [Admission.lean](EDR/Admission.lean) | `no_perfect_release` は完全な最終許可を否定します。`unbounded_errors` は任意の全域計算可能な二値分類器が無限に多くの全域プログラムの符号で誤ることを示します。 |
+| [Admission.lean](EDR/Admission.lean) | `no_perfect_release` は完全な許可判定を排除し、`unbounded_release_errors` は両クラスを合わせた誤りが無限であることを示します。全域計算可能な二値分類器では `unbounded_gap_errors` から `unbounded_errors` が従います。 |
 | [Enforcement.lean](EDR/Enforcement.lean) | `committed_iff` は完全仲介での正確性を、`output_only_impossible` は出力だけでは情報が足りないことを示します。 |
 
-無限に多くの誤りがあることから、実環境での誤り率の正の下限や、すべてのシステムに共通する反例は導けません。製品に適用するには、対象の例を忠実に表現でき、方針が両クラスを区別することを示す必要があります。制限言語、有限のテスト、実行中の権限取り消しは別途検討が必要です。
+二種類の誤りが両方起きるとは限りません。常に警報を出す分類器では誤検知だけが起きます。全分類器に共通する反例や実運用での誤り率の下限は導けません。製品への適用には例を忠実に表現でき、方針が両クラスを区別することの証明が必要です。制限言語、有限のテスト、取り消せる許可は個別に検討する必要があります。
 
 ## Lean での検証を再現する
 
@@ -44,12 +44,12 @@ Git と [Elan](https://lean-lang.org/install/manual/) を用意します。`lean
 
 ```sh
 lake exe cache get Mathlib.Computability.Halting Mathlib.Computability.Reduce
-lake build
-lake env lean Audit.lean
-lake env leanchecker -v EDR
+lake --wfail build
+lake env lean -DwarningAsError=true Audit.lean
+lake env leanchecker -v EDR PaperClaims
 ```
 
-最初のコマンドは必要なバイナリキャッシュを取得します。`Audit.lean` は第 3.3 節の二例と、`EDR` の公開宣言が推移的に依存する公理を検査します。許される公理は `propext`、`Classical.choice`、`Quot.sound` だけです。最後のコマンドは Lean のカーネルで各モジュールを再検査します。[自動検証の設定](.github/workflows/verify.yml) も参照できます。
+既定のビルドで [PaperClaims.lean](PaperClaims.lean) を検査します。主要定理の仮定と結論を独立に記述し、第 3.3 節の二つの定数ゼロのコードと生成したプログラムの出力も確認します。個別に `lake test` も使えます。`Audit.lean` は `EDR` の公開宣言が推移的に依存する公理として `propext`、`Classical.choice`、`Quot.sound` だけを許します。最後のコマンドはライブラリとテストをカーネルで再検査します。[自動検証の設定](.github/workflows/verify.yml) も参照してください。
 
 Windows 用ポータブル版を `.local` に展開した場合は、同じ PowerShell セッションで先に以下を実行します。
 
@@ -68,3 +68,5 @@ python -m venv .venv
 ```
 
 これで 5 言語分の PDF を生成できます。日本語版だけなら仮想環境で `python paper/render.py ja` を実行します。言語コードは `zh`、`ja`、`en`、`ko`、`ru` です。参考文献と各定理に対応する Lean の宣言一覧は[論文](paper/EDR.ja.md)の第 7 節にあります。
+
+同じフォントと依存関係の環境で `.\.venv\Scripts\python.exe paper/render.py --check` を実行すると、PDF を上書きせずバイト単位で照合できます。`python -m unittest discover -s paper -v` は標準ライブラリだけで全言語版の数式、宣言索引、コマンド、リンク、表を検査します。OS は問いません。

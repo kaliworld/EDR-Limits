@@ -1,6 +1,8 @@
 name = "edr-limits"
-version = "1.0.0"
-defaultTargets = ["EDR"]
+version = "1.1.0"
+defaultTargets = ["EDR", "PaperClaims"]
+testDriver = "PaperClaims"
+leanOptions = { warningAsError = true }
 
 [[require]]
 name = "mathlib"
@@ -9,3 +11,6 @@ rev = "v4.37.1"
 
 [[lean_lib]]
 name = "EDR"
+
+[[lean_lib]]
+name = "PaperClaims"

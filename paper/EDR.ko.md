@@ -8,7 +8,7 @@ endlessparadox · GPT 6.3 Astra
 
 ## 초록
 
-엔드포인트 탐지 및 대응 시스템(EDR)이 임의의 프로그램에 대해 단 한 번의 최종 판단으로 무해한 프로그램은 모두 허용하고 바이러스는 모두 차단할 수 있을까? 이 논문은 자기 코드를 그대로 복제하는 모형에서 정지 문제를 바이러스 인식 문제로 환원하는 단사 원시 재귀 함수를 제시한다. 환원으로 얻은 프로그램은 모든 입력에서 정지한다. 원래 계산의 정지 여부에 따라 어떤 입력에서도 쓰기를 요청하지 않거나, 충분히 큰 모든 입력에서 자신을 복제한다. 따라서 항상 답을 내는 계산 가능한 이진 분류기는 무한히 많은 프로그램 코드에서 틀린다. 위험한 프로그램에는 답을 영원히 보류할 수 있어도 안전한 프로그램은 언젠가 모두 허용하고 위험한 프로그램은 결코 허용하지 않는다는 두 조건을 함께 보장할 수 없다.
+엔드포인트 탐지 및 대응 시스템(EDR)이 실행 전 한 번의 판단으로 무해한 프로그램은 모두 허용하고 바이러스는 모두 차단할 수 있을까? 자기 코드를 그대로 복제하는 모형에서 정지 문제를 바이러스 인식 문제로 환원하는 단사 원시 재귀 함수를 제시한다. 환원으로 얻은 프로그램은 모든 입력에서 정지하며, 아무것도 쓰지 않거나 충분히 큰 모든 입력에서 자신을 복제한다. 대기 시간에 제한이 없어도 계산적으로 열거 가능한 모든 허가 규칙은 이 두 부류를 합친 집합에서 무한히 많은 코드에 대해 틀린다.
 
 판정 시점에 따라 결과는 달라진다. 신뢰할 수 있는 감시기가 모든 쓰기를 반영 직전에 중재하고 요청의 출처와 출력 전체를 볼 수 있다면, 금지된 복제만 정확히 차단하는 규칙을 계산할 수 있다. 두 결과를 Lean 4로 증명하고 각 보장에 필요한 가정을 밝힌다.
 
@@ -75,7 +75,7 @@ $$
 B(a,n)\Rightarrow H(a),\qquad H(a)\Rightarrow\exists k\;\forall n\geq k,\ B(a,n).
 $$
 
-검사할 프로그램의 입력 $n$을 평가 한도로 사용한다. 한 번의 실행에서는 한도가 있는 평가를 한 번만 한다. 복제가 일어나는 입력이 존재하는지 물을 때 모든 한도가 고려된다. 각 입력에서 보일 등식은 다음과 같다. 여기서 $0$은 아무것도 하지 않음을 뜻한다.
+입력 $n$을 한도로 삼고 유계 평가 한 번의 결과로 틀의 출력을 정의한다. 입력에 대한 존재 양화는 모든 한도를 포괄한다. 아래 등식은 입출력을 기술하며 실제 구현의 호출 횟수는 보장하지 않는다. $0$은 쓰지 않음을 뜻한다.
 
 $$
 B(a,n)\Rightarrow\varphi_{f(a)}(n)=\tau(f(a)),\qquad
@@ -96,7 +96,7 @@ $$
 
 ### 3.3  직접 확인할 수 있는 예
 
-$p$가 항상 영을 반환하고 $x=2$라 하자. 이 프로그램에서도 평가 한도는 입력보다 커야 한다. 한도 $2$에서는 결과가 없고 한도 $3$에서는 $0$을 얻는다. 따라서 생성된 프로그램은 입력 $2$에서 아무것도 쓰지 않고 입력 $3$에서 자기 표지를 출력한다. 중요한 것은 원래 계산이 끝났는지 여부다. 반환값 자체는 무관하다. `Audit.lean`에서 정의를 전개해 두 한도를 확인한다.
+$p$를 `Code.zero`로 두고 $x=2$라 하자. 한도 $2$로는 결과가 없고 $3$에서 $0$을 얻는다. 따라서 생성된 프로그램은 입력 $2$에서 쓰지 않고 $3$에서 자기 표지를 반환한다. `Code.comp .zero .succ`도 항상 영을 반환하지만 바깥 연산에 $3$을 넘기므로 한도 $4$가 필요하다. `PaperClaims.lean`은 두 코드의 평가 결과와 생성된 프로그램의 두 출력을 검증한다.
 
 <!-- page -->
 
@@ -136,34 +136,38 @@ $f(a)$를 만들 때 $a$의 답을 미리 알 필요는 없다. 원래 계산이
 
 ## 5  EDR은 안전을 확인할 때까지 허가를 미룰 수 있는가
 
-EDR이 일단 실행을 허가하면 이를 철회할 수 없고 이후에는 개입하지 않는다고 하자. 프로그램 $c$가 언젠가 허가되는 것을 $A(c)$라 쓴다. 분석에는 정적 검사, 유계 모의 실행, 평가 한도의 점진적 확대를 쓸 수 있다. 알고리즘이 유한한 단계에서 허가를 내릴 수 있다면 $A$는 계산적으로 열거 가능하다. 공통 시간제한은 없으며 거부할 때는 응답할 필요도 없다.
+허가는 철회할 수 없으며 허가 뒤에는 개입하지 않는다. 프로그램 $c$가 언젠가 허가됨을 $A(c)$라 하자. 알고리즘이 유한한 단계에서 허가를 내리면 $A$는 계산적으로 열거 가능하다. 허가받지 못하는 경우에는 거부와 무기한 대기가 모두 포함된다.
 
-$T(c)$는 모든 입력에서 정지함을 나타낸다. 동작이 뚜렷이 구별되는 두 부류를 정의한다.
+모든 입력에서 정지함을 $T(c)$, 항상 쓰지 않음을 $Q$, 충분히 큰 모든 입력에서 자신을 복제함을 $R$로 나타낸다.
 
 $$
 Q(c)\ \Longleftrightarrow\ \forall n,\ \varphi_c(n)=0,\qquad
 R(c)\ \Longleftrightarrow\ \exists k\;\forall n\geq k,\ \varphi_c(n)=\tau(c).
 $$
 
-> **정리 4. 최종 허가의 한계.** $Q$에 속하는 모든 프로그램은 언젠가 허용하고 $T\land R$을 만족하는 프로그램은 전혀 허용하지 않는 계산적으로 열거 가능한 술어 $A$는 존재하지 않는다.
+> **정리 4. 최종 허가의 무한한 오류.** 계산적으로 열거 가능한 임의의 허가 집합 $A$와 임의의 자연수 $b$에 대해 다음을 만족하는 프로그램 $c$가 존재한다.
 
-**증명.** 그런 $A$가 있다고 가정하고 정리 1의 $f(a)$를 제출한다. 원래 사례가 정지하지 않으면 $f(a)$는 $Q$에 속하므로 언젠가 허가된다. 정지하면 $f(a)$는 $T\land R$을 만족하므로 결코 허가되지 않는다. 따라서 다음이 성립한다.
+$$
+e(c)\geq b\ \land\ [(Q(c)\land\neg A(c))\ \vee\ (T(c)\land R(c)\land A(c))].
+$$
+
+**증명.** 먼저 아무것도 쓰지 않는 프로그램은 모두 허용하고 지속적으로 복제하는 전역 프로그램은 전혀 허용하지 않는다고 가정하자. 3.2절의 $f$를 택한다. `gap_reduction`에 의해 원래 계산이 발산하면 $f(a)$는 $Q$를, 정지하면 $T\land R$을 만족한다. 따라서
 
 $$
 A(f(a))\ \Longleftrightarrow\ \neg H(a).
 $$
 
-이는 비정지를 반결정한다. $a=(p,0)$으로 놓고 입력이 영인 $p$의 실행과 허가 절차를 번갈아 진행하면 한쪽이 반드시 성공한다. 입력 $0$에서 정지 문제를 결정할 수 있게 되므로 2.3절과 모순된다.
+이는 비정지를 반결정한다. $a=(p,0)$으로 두고 입력 $0$에서 $p$와 허가 절차를 번갈아 실행하면 정지를 판정할 수 있어 2.3절에 모순된다. 계산으로 검사할 수 있는 유한한 인증서를 열거하여 허가해도 마찬가지다.
 
-유한하고 계산으로 검증 가능한 인증서에 의존해 허가하더라도, 인증서를 열거하면 허가 집합을 인식할 수 있다. 따라서 같은 모순이 생긴다. 일부 프로그램의 안전성은 증명할 수 있다. 하지만 아무것도 쓰지 않는 프로그램은 모두 증명할 수 있고 충분히 큰 모든 입력에서 복제하는 전역 프로그램은 하나도 증명할 수 없다는 두 조건은 함께 보장할 수 없다.
+오류가 모두 $b$ 미만의 코드에 있다면 유한한 표에 올바른 답을 기록할 수 있다. 표에 있는 코드만 정정하고 나머지에는 원래 절차를 쓴다. 허가 집합은 여전히 계산적으로 열거 가능하면서 두 조건을 모두 만족하므로 모순이다. 표의 존재만 필요하며 오류를 찾는 절차는 필요 없다.
 
-### 5.1  항상 답하는 계산 가능한 분류기는 무한히 많은 오류를 낸다
+### 5.1  모든 전역 계산 가능 이진 분류기는 무한히 많은 오류를 낸다
 
-> **따름정리 4.1.** $D$를 $1$이 경보를 뜻하는 임의의 전역 계산 가능 이진 분류기라 하자. 모든 자연수 $b$에 대해 코드가 $b$이상이고 $D(c)$가 $V(c)$의 진릿값과 다른 전역 프로그램 $c$가 존재한다.
+> **따름정리 4.1.** $D$를 $1$이 경보를 뜻하는 전역 계산 가능 이진 분류기라 하자. 임의의 $b$에 대해 코드가 $b$ 이상인 프로그램 중 아무것도 쓰지 않는 프로그램을 오탐하거나 지속적으로 복제하는 전역 프로그램을 놓친다.
 
-완벽한 분류기가 있다면 음성 판정을 허가 조건으로 삼아 정리 4에 모순이 생긴다. 모든 입력에서 정지하는 프로그램 중 유한 개에서만 틀린다면 그 코드와 정답을 표에 기록하자. 표에 있으면 수정된 답을 쓰고 나머지는 원래 분류기에 맡긴다. 이 절차 역시 항상 답하고 계산 가능하며 모든 전역 프로그램에 대해 정확하므로 모순이다. 이 논증에는 유한한 표의 존재만 필요하다. 실제 오류 목록을 구할 필요는 없다.
+$A(c)\Longleftrightarrow D(c)=0$으로 두고 정리 4를 적용한다. 두 경우 모두 프로그램은 모든 입력에서 정지하며 $D(c)$가 $V(c)$의 진릿값과 다르다. 두 오류의 합집합이 무한하다. 항상 경보를 내는 분류기는 오탐만 일으킨다.
 
-양화 순서는 ‘각 분류기마다 반례가 존재한다’이다. 분류기에 따라 반례가 전혀 다를 수 있다. 무한히 많은 오류가 전체 확률이 극히 작은 표본에 집중될 수도 있다. 따라서 이 결과로 실제 배포 환경의 오류율을 추정할 수 없다.
+반례는 분류기에 따라 달라질 수 있다. 무한히 많은 오류가 차지하는 전체 확률은 얼마든지 작을 수 있어 실제 오류율을 추정할 수 없다.
 
 <!-- page -->
 
@@ -205,25 +209,25 @@ $$
 
 ## 7  형식화 범위와 검증 방법
 
-Lean 4.37.1과 같은 버전의 mathlib을 사용했다. 프로그램 표현, 보편 평가기, 매개변수 정리, 제2재귀정리, 정지 집합의 계산적 열거 가능성은 mathlib에서 가져왔다. 아래의 주요 선언은 모두 `EDR`이름공간에 있다. `Part`는 결과가 없을 수도 있는 계산을, `REPred`는 계산적으로 열거 가능한 술어를 뜻한다.
+Lean 4.37.1과 같은 버전의 mathlib을 사용했다. 프로그램 표현, 보편 평가기, 매개변수 정리, 재귀 정리, 정지 집합의 계산적 열거 가능성은 mathlib에서 가져왔다. 표는 `EDR` 이름공간의 주요 선언이다. `Part`는 정의되지 않을 수 있는 값을, `REPred`는 계산적으로 열거 가능한 술어를 나타낸다.
 
 | 결과 | 파일 | 주요 선언 |
 | --- | --- | --- |
 | 보조정리 1 | `Model.lean` | `not_extensional` |
 | 정지 문제 | `Reduction.lean` | `halting_zero_diagonal` |
-| 정리 1 | `Reduction.lean` | `total_reduction` |
-| 정리 2 | `Recognition.lean` | `virus_re`, `virus_complete` |
-| 정리 3 | `SingleRun.lean` | `fixed_input_undecidable` |
-| 정리 4 | `Admission.lean` | `no_perfect_release` |
-| 따름정리 4.1 | `Admission.lean` | `unbounded_errors` |
-| 정리 5 | `Enforcement.lean` | `committed_iff` |
-| 관측 조건 | `Enforcement.lean` | `observation_criterion` |
+| 정리 1 | `Reduction.lean` | `total_reduction`, `gap_reduction` |
+| 정리 2 | `Recognition.lean` | `virus_re`, `virus_complete`, `virus_not_co_re` |
+| 정리 3 | `SingleRun.lean` | `fixed_input_undecidable`, `inspectRun_partrec`, `inspectRun_spec` |
+| 정리 4 | `Admission.lean` | `no_perfect_release`, `unbounded_release_errors` |
+| 따름정리 4.1 | `Admission.lean` | `unbounded_gap_errors`, `unbounded_errors` |
+| 정리 5 | `Enforcement.lean` | `deny_primrec`, `committed_iff` |
+| 관측 조건 | `Enforcement.lean` | `observation_criterion`, `output_only_impossible` |
 
-저장소 루트에서 `lake build`로 증명을 컴파일한다. `lake env lean Audit.lean`은 공개 선언이 의존하는 공리를 검사하며 `propext`, `Classical.choice`, `Quot.sound`만 허용한다. `lake env leanchecker EDR`은 각 모듈이 가져온 환경에서 프로젝트 선언을 재검사한다. 특정 바이너리 형식이나 운영체제, 상용 제품을 이 모형으로 의미를 보존하며 변환하는 과정은 형식화하지 않았다.
+저장소 루트에서 `lake --wfail build`로 증명과 `PaperClaims.lean`의 회귀 테스트를 검사한다. `lake env lean -DwarningAsError=true Audit.lean`은 공개 선언이 직간접적으로 의존하는 공리로 `propext`, `Classical.choice`, `Quot.sound`만 허용한다. `lake env leanchecker -v EDR PaperClaims`로 커널에서 증명과 테스트를 재검사한다. 제품에 적용하려면 변환이 의미를 보존함을 따로 증명해야 한다.
 
 ### 관련 연구 및 참고 문헌
 
-튜링은 결정 불가능성 연구의 기초를 세웠다 [1]. Cohen은 바이러스 방어의 이론적 한계를 연구했고 [2], Bonfante 등은 재귀 정리로 자기 복제를 기술했다 [3]. Schneider는 실행 중 감시를 통해 강제할 수 있는 정책을 분석했다 [4]. 본 논문은 부분 재귀 함수의 형식화 [5, 6]를 바탕으로 전역 프로그램으로의 환원, 최종 실행 허가, 이벤트 중재를 한 모형에서 비교한다.
+결정 불가능성 [1], 바이러스 방어의 한계 [2], 재귀 정리를 이용한 복제 [3], 실행 중 감시 [4]에 관한 연구를 배경으로 부분 재귀 함수의 형식화 [5, 6]를 사용했다. Case와 Moelius는 특정 바이러스의 감염을 놓치지 않는 전역 판정을 연구했다 [7]. 여기서는 정확한 자기 복제를 다루며 무기한 대기를 허용한다.
 
 [1] A. M. Turing. [On Computable Numbers, with an Application to the Entscheidungsproblem](https://theory.stanford.edu/~trevisan/cs172-07/turing36.pdf). Proceedings of the London Mathematical Society, 42, 230–265, 1936–1937.
 
@@ -233,6 +237,8 @@ Lean 4.37.1과 같은 버전의 mathlib을 사용했다. 프로그램 표현, �
 
 [4] F. B. Schneider. [Enforceable Security Policies](https://www.cs.cornell.edu/fbs/publications/EnfSecPols.pdf). ACM Transactions on Information and System Security, 3(1), 30–50, 2000.
 
-[5] M. Carneiro. [Formalizing Computability Theory via Partial Recursive Functions](https://arxiv.org/abs/1810.08380). arXiv:1810.08380, 2019.
+[5] M. Carneiro. [Formalizing Computability Theory via Partial Recursive Functions](https://doi.org/10.4230/LIPIcs.ITP.2019.12). ITP 2019, LIPIcs 141, 12:1–12:17.
 
 [6] Lean mathlib community. [PartrecCode](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/PartrecCode.lean), [Halting](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/Halting.lean), [Reduce](https://github.com/leanprover-community/mathlib4/blob/v4.37.1/Mathlib/Computability/Reduce.lean). mathlib v4.37.1.
+
+[7] J. Case and S. E. Moelius III. [Cautious Virus Detection in the Extreme](https://www.eecis.udel.edu/~case/papers/v_plas.pdf). PLAS 2007, 47–51.
